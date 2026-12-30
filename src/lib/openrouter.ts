@@ -1,126 +1,137 @@
-// Shared OpenRouter client with multi-key rotation
-// Reads OPENROUTER_API_KEYS (comma-separated) from env, falls back to OPENROUTER_API_KEY
+/**
+ * Shared OpenRouter client with comma-separated API key rotation.
+ * Reads OPENROUTER_API_KEYS (comma-separated) or falls back to OPENROUTER_API_KEY.
+ * On 429/credit-limit, rotates to next key and retries once.
+ */
 
-let keyList: string[] = [];
-let currentKeyIndex = 0;
+let keyRotationIndex = 0;
+let availableKeys: string[] = [];
 
-function initKeys() {
-  if (keyList.length > 0) return;
-  const keysEnv = process.env.OPENROUTER_API_KEYS || process.env.OPENROUTER_API_KEY || '';
-  keyList = keysEnv.split(',').map(k => k.trim()).filter(Boolean);
-  if (keyList.length === 0) {
-    console.warn('[OpenRouter] No API keys found in OPENROUTER_API_KEYS or OPENROUTER_API_KEY');
-  } else {
-    console.log(`[OpenRouter] Loaded ${keyList.length} API key(s)`);
+function loadKeys(): string[] {
+  if (availableKeys.length > 0) return availableKeys;
+
+  const keysEnv = process.env.OPENROUTER_API_KEYS;
+  const singleKey = process.env.OPENROUTER_API_KEY;
+
+  if (keysEnv) {
+    availableKeys = keysEnv.split(',').map(k => k.trim()).filter(k => k.length > 0);
+  } else if (singleKey) {
+    availableKeys = [singleKey.trim()];
   }
+
+  return availableKeys;
 }
 
-export function getKeyCount(): number {
-  initKeys();
-  return keyList.length;
+function getCurrentKey(): string | undefined {
+  const keys = loadKeys();
+  if (keys.length === 0) return undefined;
+  return keys[keyRotationIndex % keys.length];
 }
 
-export function getCurrentKeyLabel(): string {
-  initKeys();
-  if (keyList.length === 0) return 'none';
-  const key = keyList[currentKeyIndex];
-  // Show first 8 and last 4 chars for identification
-  return key.length > 12 ? `${key.slice(0, 8)}...${key.slice(-4)}` : key;
-}
-
-function advanceKey(): boolean {
-  if (keyList.length <= 1) return false;
-  currentKeyIndex = (currentKeyIndex + 1) % keyList.length;
-  console.log(`[OpenRouter] Rotated to key ${currentKeyIndex + 1}/${keyList.length} (${getCurrentKeyLabel()})`);
-  return true;
+function rotateKey(): void {
+  const keys = loadKeys();
+  if (keys.length > 1) {
+    keyRotationIndex = (keyRotationIndex + 1) % keys.length;
+  }
 }
 
 export interface CallOpenRouterOptions {
-  messages: { role: 'system' | 'user' | 'assistant'; content: string }[];
+  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
   model?: string;
   maxTokens?: number;
   temperature?: number;
-  responseFormat?: { type: 'json_object' };
 }
 
-export async function callOpenRouter(opts: CallOpenRouterOptions): Promise<string> {
-  initKeys();
+export async function callOpenRouter(options: CallOpenRouterOptions): Promise<string> {
+  const keys = loadKeys();
 
-  if (keyList.length === 0) {
-    throw new Error('No OpenRouter API keys configured. Set OPENROUTER_API_KEYS in environment.');
+  if (keys.length === 0) {
+    throw new Error('No OpenRouter API key configured. Set OPENROUTER_API_KEYS or OPENROUTER_API_KEY.');
   }
 
-  const model = opts.model || 'openai/gpt-4o-mini';
-  const maxTokens = opts.maxTokens || 2000;
-  const temperature = opts.temperature ?? 0.2;
+  const model = options.model || 'openai/gpt-4o-mini';
+  const maxTokens = options.maxTokens ?? 4000;
+  const temperature = options.temperature ?? 0.4;
 
   let lastError: Error | null = null;
-  const maxAttempts = keyList.length;
 
-  for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const key = keyList[currentKeyIndex];
+  // Try each key at most once (rotate through all keys)
+  for (let attempt = 0; attempt < keys.length; attempt++) {
+    const apiKey = getCurrentKey();
+    if (!apiKey) break;
 
     try {
       const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${key}`,
+          'Authorization': `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
-          'HTTP-Referer': process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000',
-          'X-Title': 'Eggsam AI',
+          'HTTP-Referer': 'https://eggsam.ai',
+          'X-Title': 'Akshsam AI',
         },
         body: JSON.stringify({
           model,
-          messages: opts.messages,
+          messages: options.messages,
           max_tokens: maxTokens,
           temperature,
-          response_format: opts.responseFormat,
         }),
       });
 
       if (!response.ok) {
         const errorText = await response.text();
-        let errorData: any = {};
-        try { errorData = JSON.parse(errorText); } catch { errorData = { message: errorText }; }
+        let errorMsg = `OpenRouter API error: ${response.status}`;
+        try {
+          const errJson = JSON.parse(errorText);
+          errorMsg = errJson.error?.message || errorMsg;
+        } catch {}
 
-        const status = response.status;
-        const errorMessage = errorData.error?.message || errorData.message || `HTTP ${status}`;
+        // Check for rate limit / credit limit errors that warrant key rotation
+        const isRateLimited = response.status === 429 ||
+          /credit|limit|quota|exhausted|insufficient/i.test(errorMsg);
 
-        // Rotate on rate limit or auth errors
-        if (status === 429 || status === 401 || status === 403 || status === 400) {
-          console.warn(`[OpenRouter] Key ${getCurrentKeyLabel()} returned ${status}: ${errorMessage}`);
-          const rotated = advanceKey();
-          if (!rotated) {
-            throw new Error(`OpenRouter error (${status}): ${errorMessage}`);
-          }
-          lastError = new Error(errorMessage);
-          continue; // retry with next key
+        if (isRateLimited && keys.length > 1) {
+          console.warn(`OpenRouter key rate limited (${response.status}), rotating to next key...`);
+          rotateKey();
+          lastError = new Error(errorMsg);
+          continue; // Try next key
         }
 
-        throw new Error(`OpenRouter error (${status}): ${errorMessage}`);
+        throw new Error(errorMsg);
       }
 
       const data = await response.json();
       const content = data.choices?.[0]?.message?.content;
 
       if (!content) {
-        throw new Error('OpenRouter returned empty content');
+        throw new Error('Empty response from OpenRouter');
       }
 
       return content;
-    } catch (err: any) {
-      lastError = err;
-      // If it's a network error, try next key
-      if (err.name === 'TypeError' || err.message?.includes('fetch')) {
-        console.warn(`[OpenRouter] Network error with key ${getCurrentKeyLabel()}: ${err.message}`);
-        const rotated = advanceKey();
-        if (!rotated) throw err;
+
+    } catch (e) {
+      lastError = e instanceof Error ? e : new Error(String(e));
+
+      // If it's a rate limit error and we have more keys, rotate and retry
+      if (keys.length > 1 && /429|credit|limit|quota|exhausted|insufficient/i.test(lastError.message)) {
+        console.warn(`OpenRouter error, rotating key: ${lastError.message}`);
+        rotateKey();
         continue;
       }
-      // For other errors, don't rotate - throw immediately
-      throw err;
+
+      // For other errors, don't retry with other keys
+      throw lastError;
     }
   }
 
   throw lastError || new Error('All OpenRouter keys exhausted');
+}
+
+// Reset rotation index (useful for testing)
+export function resetKeyRotation(): void {
+  keyRotationIndex = 0;
+}
+
+// Get number of available keys (for debugging/status)
+export function getKeyCount(): number {
+  return loadKeys().length;
 }

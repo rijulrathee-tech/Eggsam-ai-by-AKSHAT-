@@ -13,24 +13,24 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Eggsam AI — Smart Indian Exam Prep (JEE, NEET, CBSE, UPSC, GATE)",
+  title: "Akshsam AI — Smart Indian Exam Prep (JEE, NEET, CBSE, UPSC, GATE)",
   description: "AI-powered exam preparation for Indian students. Real-time YouTube video analysis, PYQ generation, instant notes, homework photo solver, and AI tutor chat.",
   keywords: ["JEE", "NEET", "CBSE", "UPSC", "GATE", "exam prep", "AI tutor", "PYQ", "video analysis", "study notes"],
-  authors: [{ name: "Eggsam AI" }],
-  creator: "Eggsam AI",
-  publisher: "Eggsam AI",
+  authors: [{ name: "Akshsam AI" }],
+  creator: "Akshsam AI",
+  publisher: "Akshsam AI",
   robots: "index, follow",
   openGraph: {
     type: "website",
     locale: "en_IN",
     url: "https://eggsam.ai",
-    title: "Eggsam AI — Smart Indian Exam Prep",
+    title: "Akshsam AI — Smart Indian Exam Prep",
     description: "Ace JEE, NEET, CBSE, UPSC, GATE with AI. YouTube analysis, PYQs, notes, homework solver.",
-    siteName: "Eggsam AI",
+    siteName: "Akshsam AI",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Eggsam AI — Smart Indian Exam Prep",
+    title: "Akshsam AI — Smart Indian Exam Prep",
     description: "AI-powered exam preparation for JEE, NEET, CBSE, UPSC, GATE.",
   },
   manifest: "/manifest.json",

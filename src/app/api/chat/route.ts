@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic';
 import { callOpenRouter } from '@/lib/openrouter';
 
 function buildTutorSystemPrompt(topic: string): string {
-  return `You are Eggsam AI Tutor, a friendly exam preparation assistant for Indian students (JEE, NEET, CBSE, UPSC, etc.).
+  return `You are Akshsam AI Tutor, a friendly exam preparation assistant for Indian students (JEE, NEET, CBSE, UPSC, etc.).
 
 The current study topic is: "${topic}".
 
@@ -29,7 +29,7 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: 'Topic required' }, { status: 400 });
     }
 
-    const initialMsg = `Namaste! I am your Eggsam AI Tutor. I've analyzed content for **${topic}**. What would you like to master first? You can ask me to explain concepts, solve numericals, or quiz you!`;
+    const initialMsg = `Namaste! I am your Akshsam AI Tutor. I've analyzed content for **${topic}**. What would you like to master first? You can ask me to explain concepts, solve numericals, or quiz you!`;
 
     const hasKey = typeof process.env.OPENROUTER_API_KEYS !== 'undefined' ||
       typeof process.env.OPENROUTER_API_KEY !== 'undefined';
@@ -95,7 +95,7 @@ Would you like me to explain a specific concept in more detail, or practice a nu
       }
       return NextResponse.json({
         topic,
-        response: `Namaste! I'm your Eggsam AI Tutor. I notice you're asking about: "${message}".
+        response: `Namaste! I'm your Akshsam AI Tutor. I notice you're asking about: "${message}".
 
 For Indian exam preparation, here's how I can help you: 1) Concept explanation, 2) Numerical problems with step-by-step solutions, 3) Quiz questions, 4) Exam strategies/shortcuts.
 

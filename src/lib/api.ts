@@ -164,7 +164,7 @@ export class ChatService {
       apiKey: process.env.OPENAI_API_KEY || '',
     });
 
-    const contextPrompt = `You are Eggsam AI, a personal tutor for Indian exam preparation. Topic: ${context.topic}. Provide a helpful, accurate response focused on Indian exam preparation.`;
+    const contextPrompt = `You are Akshsam AI, a personal tutor for Indian exam preparation. Topic: ${context.topic}. Provide a helpful, accurate response focused on Indian exam preparation.`;
 
     const response = await openai.chat.completions.create({
       model: "gpt-4o-mini",

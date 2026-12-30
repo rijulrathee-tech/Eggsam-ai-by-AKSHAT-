@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     const subject = ((form.get('subject') as string) || 'General').trim();
     const examType = ((form.get('examType') as string) || 'JEE / NEET').trim();
 
-    const systemPrompt = `You are Eggsam AI, an expert Indian exam-prep tutor (JEE, NEET, CBSE, UPSC, GATE). A student has uploaded a photo of a homework or exam question. Your job:
+    const systemPrompt = `You are Akshsam AI, an expert Indian exam-prep tutor (JEE, NEET, CBSE, UPSC, GATE). A student has uploaded a photo of a homework or exam question. Your job:
 - Read the problem from the image carefully (including diagrams, handwritten text, printed text).
 - Solve it completely and correctly.
 - Show every step with reasoning, formulas, substitutions, units.
