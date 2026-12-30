@@ -1,7 +1,7 @@
 import type { MetadataRoute } from 'next';
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = 'https://eggsam-ai-by-akshat.netlify.app';
+  const base = 'https://aksham-ai.netlify.app';
   return [
     {
       url: base,
