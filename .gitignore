@@ -13,8 +13,10 @@
 # testing
 /coverage
 
-# next.js
-/.next/
+# .env
+.env
+.env.local
+.env.*.local
 /out/
 
 # production

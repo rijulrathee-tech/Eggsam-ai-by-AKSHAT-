@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "functions": {
+    "/api/ask-topic": {
+      "maxDuration": 60
+    },
+    "/api/solve-homework": {
+      "maxDuration": 60
+    }
+  }
+}

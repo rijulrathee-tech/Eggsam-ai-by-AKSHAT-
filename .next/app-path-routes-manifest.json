@@ -1,0 +1,15 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/api/analyze-video/route": "/api/analyze-video",
+  "/api/ask-topic/route": "/api/ask-topic",
+  "/api/chat/route": "/api/chat",
+  "/api/education-questions/route": "/api/education-questions",
+  "/api/notes/route": "/api/notes",
+  "/api/questions/route": "/api/questions",
+  "/api/search/route": "/api/search",
+  "/api/solve-homework/route": "/api/solve-homework",
+  "/api/videos/route": "/api/videos",
+  "/favicon.ico/route": "/favicon.ico",
+  "/page": "/"
+}

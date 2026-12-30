@@ -1,69 +1,1233 @@
-import Image from "next/image";
+"use client";
+
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import jsPDF from 'jspdf';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import {
+  Search, BookOpen, Video, HelpCircle, MessageSquare,
+  CheckCircle, ArrowRight, Sparkles, ExternalLink, Play,
+  FileText, Award, Layers, ChevronRight, ChevronLeft, RefreshCw, Send, User, Bot, Mic, Volume2, VolumeX,
+  Camera, Upload, Loader2, Menu, X, ChevronDown, ChevronUp, Download, Wifi, WifiOff, Zap,
+  Home as HomeIcon, Bookmark, Settings, RotateCcw, Trash2, Edit3, Share2, Star, Target, Brain, Lightbulb,
+  Image, Mic2, Volume1, VolumeX as VolumeXIcon, Bell, BellOff, Palette, Moon, Sun, Globe,
+  LayoutGrid, List, Grid, ArrowLeft, ArrowRight as ArrowRightIcon, Maximize2, Minimize2
+} from 'lucide-react';
+
+interface WebResult {
+  title: string;
+  snippet: string;
+  url: string;
+  source: string;
+}
+
+interface VideoResult {
+  id: string;
+  title: string;
+  channelTitle: string;
+  thumbnail: string;
+  duration: string;
+  views: string;
+  relevanceScore: number;
+  embedUrl: string;
+}
+
+export type QuestionType = 'mcq' | 'descriptive' | 'short-answer' | 'long-answer' | 'numerical';
+
+interface Question {
+  id: string;
+  question: string;
+  type: QuestionType;
+  options?: string[];
+  source: string;
+  marks: number;
+  importance: 'High' | 'Medium' | 'Critical';
+}
+
+interface SubmittedQuestion {
+  id: string;
+  question: string;
+  type: QuestionType;
+  options?: string[];
+  marks: number;
+  importance: 'High' | 'Medium' | 'Critical';
+  selectedOption?: string;
+  userAnswer?: string;
+  referenceAnswer?: string;
+  isCorrect?: boolean;
+  correctAnswer?: string;
+  explanation?: string;
+  evaluated: boolean;
+}
+
+interface ChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+interface NotesState {
+  content: string;
+  loaded: boolean;
+}
+
+interface QuestionEval {
+  questionId: string;
+  type: QuestionType;
+  selectedOption?: string;
+  userAnswer?: string;
+  referenceAnswer?: string;
+  isCorrect?: boolean;
+  correctAnswer?: string;
+  explanation?: string;
+  showedAnswer?: boolean;
+  evaluated: boolean;
+}
+
+const TABS = [
+  { id: 'overview', label: 'Sources', icon: Search, short: 'Web' },
+  { id: 'videos', label: 'Videos', icon: Video, short: 'Video' },
+  { id: 'notes', label: 'Notes', icon: FileText, short: 'Notes' },
+  { id: 'questions', label: 'Questions', icon: HelpCircle, short: 'Qs' },
+  { id: 'homework', label: 'Homework', icon: Camera, short: 'HW' },
+  { id: 'chat', label: 'AI Tutor', icon: MessageSquare, short: 'Chat' },
+] as const;
+
+type TabId = typeof TABS[number]['id'];
+
+const EXAM_TYPES = [
+  { value: 'JEE / NEET', label: 'JEE / NEET (Engg & Medical)' },
+  { value: 'CBSE Class 10/12', label: 'CBSE Board Exams' },
+  { value: 'UPSC Civil Services', label: 'UPSC Civil Services' },
+  { value: 'GATE / PSU', label: 'GATE / Engineering' },
+] as const;
+
+function cn(...classes: (string | undefined | null | false)[]) {
+  return classes.filter(Boolean).join(' ');
+}
+
+function formatDuration(d: string) {
+  return d || '—';
+}
+
+function formatViews(v: string) {
+  return v || '—';
+}
+
+function getTypeBadgeColor(type: QuestionType) {
+  switch (type) {
+    case 'mcq': return 'bg-slate-800/60 border-slate-700/60 text-slate-300';
+    case 'numerical': return 'bg-emerald-900/30 border-emerald-500/20 text-emerald-300';
+    case 'short-answer': return 'bg-blue-900/30 border-blue-500/20 text-blue-300';
+    case 'descriptive': return 'bg-purple-900/30 border-purple-500/20 text-purple-300';
+    case 'long-answer': return 'bg-amber-900/30 border-amber-500/20 text-amber-300';
+    default: return 'bg-slate-800/60 border-slate-700/60 text-slate-300';
+  }
+}
+
+function getImportanceColor(imp: string) {
+  switch (imp) {
+    case 'Critical': return 'bg-red-900/30 border-red-500/30 text-red-300';
+    case 'High': return 'bg-orange-900/30 border-orange-500/30 text-orange-300';
+    case 'Medium': return 'bg-amber-900/30 border-amber-500/30 text-amber-300';
+    default: return 'bg-slate-800/60 border-slate-700/60 text-slate-300';
+  }
+}
 
 export default function Home() {
+  const [topic, setTopic] = useState('');
+  const [examType, setExamType] = useState('JEE / NEET');
+  const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState<TabId>('overview');
+  const [isMobile, setIsMobile] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
+  const [online, setOnline] = useState(true);
+
+  // Homework photo solver state
+  const [homeworkImage, setHomeworkImage] = useState<string | null>(null);
+  const [homeworkSubject, setHomeworkSubject] = useState('General');
+  const [homeworkSolution, setHomeworkSolution] = useState('');
+  const [homeworkLoading, setHomeworkLoading] = useState(false);
+  const [homeworkError, setHomeworkError] = useState('');
+  const [homeworkFileName, setHomeworkFileName] = useState('');
+
+  // State for fetched/analyzed data
+  const [hasSearched, setHasSearched] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [webResults, setWebResults] = useState<WebResult[]>([]);
+  const [videoResults, setVideoResults] = useState<VideoResult[]>([]);
+  const [notes, setNotesState] = useState<NotesState>({ content: '', loaded: false });
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [evals, setEvals] = useState<Record<string, QuestionEval>>({});
+  const [regenerating, setRegenerating] = useState(false);
+  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
+  const [userAnswers, setUserAnswers] = useState<Record<string, string>>({});
+
+  // Track real-time video analysis results
+  const [videoAnalysis, setVideoAnalysis] = useState<{
+    transcriptAvailable: boolean;
+    transcriptLength: number;
+    source: string;
+    video: { id: string; title: string; channel: string; url: string } | null;
+  } | null>(null);
+
+  // Ask-AI deep-dive state
+  const [topicQA, setTopicQA] = useState<{ question: string; answer: string; loading: boolean }>({
+    question: '',
+    answer: '',
+    loading: false,
+  });
+
+  // Education-site browsed questions
+  const [eduQuestions, setEduQuestions] = useState<{ question: string; answer: string; source: string; url: string }[]>([]);
+
+  // Chat state
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+  const [chatInput, setChatInput] = useState('');
+  const [chatLoading, setChatLoading] = useState(false);
+  const [playingVideo, setPlayingVideo] = useState<string | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [voiceMode, setVoiceMode] = useState(true);
+
+  // Mobile touch/swipe refs
+  const videoCarouselRef = useRef<HTMLDivElement>(null);
+  const [touchStart, setTouchStart] = useState<number | null>(null);
+  const [currentVideoIndex, setCurrentVideoIndex] = useState(0);
+
+  // Expandable sections state
+  const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
+
+  // Check online status
+  useEffect(() => {
+    const handleOnline = () => setOnline(true);
+    const handleOffline = () => setOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  // Detect mobile
+  useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth < 768);
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
+
+  const speak = (text: string) => {
+    if (!voiceMode) return;
+    if (!('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const cleanText = text.replace(/#{1,6}\s*/g, '').replace(/[*_~`]/g, '');
+      const utter = new SpeechSynthesisUtterance(cleanText);
+      utter.lang = 'en-IN';
+      utter.rate = 1;
+      window.speechSynthesis.speak(utter);
+    } catch (e) {
+      console.error('TTS error:', e);
+    }
+  };
+
+  useEffect(() => {
+    if (chatMessages.length > 0) {
+      const last = chatMessages[chatMessages.length - 1];
+      if (last.role === 'assistant') {
+        const t = window.setTimeout(() => speak(last.content), 300);
+        return () => window.clearTimeout(t);
+      }
+    }
+  }, [chatMessages]);
+
+  const handleSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!topic.trim()) return;
+
+    setLoading(true);
+    setSearchQuery(topic);
+    setHasSearched(true);
+    setWebResults([]);
+    setVideoResults([]);
+    setQuestions([]);
+    setEvals({});
+    setSelectedOptions({});
+    setUserAnswers({});
+    setNotesState({ content: '', loaded: false });
+    setChatMessages([]);
+    setEduQuestions([]);
+    setVideoAnalysis(null);
+    setShowMobileMenu(false);
+
+    try {
+      const searchResp = await fetch(`/api/search?topic=${encodeURIComponent(topic)}&examType=${encodeURIComponent(examType)}`);
+      const searchData = await searchResp.json();
+      setWebResults(searchData.webResults || []);
+      setVideoResults(searchData.videoResults || []);
+
+      const notesResp = await fetch(`/api/notes?topic=${encodeURIComponent(topic)}`);
+      const notesData = await notesResp.json();
+      setNotesState({ content: notesData.notes || '', loaded: true });
+
+      const questionsResp = await fetch(`/api/questions?topic=${encodeURIComponent(topic)}`);
+      const questionsData = await questionsResp.json();
+      setQuestions(questionsData.questions || []);
+
+      const eduResp = await fetch(`/api/education-questions?topic=${encodeURIComponent(topic)}`);
+      const eduData = await eduResp.json();
+      setEduQuestions(eduData.questions || []);
+
+      const analyzeResp = await fetch(`/api/analyze-video?topic=${encodeURIComponent(topic)}&examType=${encodeURIComponent(examType)}`);
+      const analyzeData = await analyzeResp.json();
+
+      setNotesState({
+        content: analyzeData.notes || notesData.notes || '',
+        loaded: true,
+      });
+
+      const videoQuestions = analyzeData.questions || [];
+      const mergedQuestions = videoQuestions.length > 0 ? videoQuestions : (questionsData.questions || []);
+      setQuestions(mergedQuestions);
+
+      setVideoAnalysis({
+        transcriptAvailable: !!analyzeData.transcriptAvailable,
+        transcriptLength: analyzeData.transcriptLength || 0,
+        source: analyzeData.source || '',
+        video: analyzeData.video ? {
+          id: analyzeData.video.id,
+          title: analyzeData.video.title,
+          channel: analyzeData.video.channel,
+          url: analyzeData.video.url,
+        } : null,
+      });
+
+      const chatResp = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic }),
+      });
+      const chatInit = await chatResp.json();
+      setChatMessages([
+        {
+          role: 'assistant',
+          content: chatInit.initialMessage || `Namaste! I am your Eggsam AI Tutor. I've analyzed content for **${topic}**. What would you like to master first? You can ask me to explain concepts, solve numericals, or quiz you!`,
+        },
+      ]);
+    } catch (e) {
+      console.error('Search error:', e);
+      try {
+        const notesResp = await fetch(`/api/notes?topic=${encodeURIComponent(topic)}`);
+        const notesData = await notesResp.json();
+        setNotesState({ content: notesData.notes || '', loaded: true });
+      } catch (ne) {
+        console.error('Fallback notes error:', ne);
+      }
+    } finally {
+      setLoading(false);
+      setActiveTab('overview');
+    }
+  };
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!chatInput.trim()) return;
+
+    const userMsg = chatInput;
+    setChatMessages(prev => [...prev, { role: 'user', content: userMsg }]);
+    setChatInput('');
+    setChatLoading(true);
+
+    try {
+      const resp = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic: searchQuery || topic, message: userMsg }),
+      });
+      const data = await resp.json();
+
+      setChatMessages(prev => [...prev, { role: 'assistant', content: data.response || 'I received your message but could not generate a response. Please try again.' }]);
+    } catch (e) {
+      console.error('Chat error:', e);
+      setChatMessages(prev => [...prev, { role: 'assistant', content: 'Sorry, I encountered an error. Please try again.' }]);
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  const startVoiceInput = () => {
+    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+      alert("Voice input is not supported in your browser.");
+      return;
+    }
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-IN';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => setIsRecording(true);
+    recognition.onerror = (event: any) => {
+      console.error('Speech recognition error:', event.error);
+      setIsRecording(false);
+    };
+    recognition.onend = () => setIsRecording(false);
+    recognition.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript;
+      setChatInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+    };
+    recognition.start();
+  };
+
+  const handleHomeworkFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setHomeworkError('');
+    setHomeworkSolution('');
+    setHomeworkFileName(file.name);
+    if (!file.type.startsWith('image/')) {
+      setHomeworkError('Please select an image (JPG/PNG/WEBP/GIF).');
+      return;
+    }
+    if (file.size > 6 * 1024 * 1024) {
+      setHomeworkError('Image too large (max 6MB).');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setHomeworkImage(reader.result as string);
+    reader.readAsDataURL(file);
+  };
+
+  const handleDownloadPDFNotes = () => {
+    if (!notes.content) return;
+    const pdf = new jsPDF({ orientation: 'p', unit: 'pt', format: 'a4' });
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const margin = 40;
+    const maxWidth = pageWidth - margin * 2;
+
+    pdf.setFontSize(20);
+    pdf.setFont('helvetica', 'bold');
+    pdf.text(`Study Notes: ${searchQuery || topic}`, margin, 50);
+    pdf.setFontSize(10);
+    pdf.setFont('helvetica', 'normal');
+    pdf.text('Generated by Eggsam AI • For JEE / NEET / CBSE / UPSC / GATE exam prep', margin, 66);
+
+    const lines = notes.content.split('\n');
+    let y = 90;
+
+    for (let i = 0; i < lines.length; i++) {
+      let line = lines[i].trimEnd();
+      if (!line) { y += 8; continue; }
+      if (y > pageHeight - margin - 20) { pdf.addPage(); y = margin; }
+
+      const h1Match = line.match(/^#\s+(.+)/);
+      const h2Match = line.match(/^##\s+(.+)/);
+      const h3Match = line.match(/^###\s+(.+)/);
+
+      if (h1Match) {
+        pdf.setFontSize(16); pdf.setFont('helvetica', 'bold');
+        const wrapped = pdf.splitTextToSize(h1Match[1], maxWidth);
+        for (const w of wrapped) { if (y + 20 > pageHeight - margin) { pdf.addPage(); y = margin; } pdf.text(w, margin, y); y += 20; }
+        y += 8; continue;
+      }
+      if (h2Match) {
+        pdf.setFontSize(13); pdf.setFont('helvetica', 'bold');
+        const wrapped = pdf.splitTextToSize(h2Match[1], maxWidth);
+        for (const w of wrapped) { if (y + 16 > pageHeight - margin) { pdf.addPage(); y = margin; } pdf.text(w, margin, y); y += 16; }
+        y += 6; continue;
+      }
+      if (h3Match) {
+        pdf.setFontSize(11); pdf.setFont('helvetica', 'bold');
+        const wrapped = pdf.splitTextToSize(h3Match[1], maxWidth);
+        for (const w of wrapped) { if (y + 14 > pageHeight - margin) { pdf.addPage(); y = margin; } pdf.text(w, margin, y); y += 14; }
+        y += 4; continue;
+      }
+
+      if (line.match(/^---+$/)) {
+        pdf.setDrawColor(150);
+        pdf.line(margin, y + 4, pageWidth - margin, y + 4);
+        y += 12; continue;
+      }
+
+      const bulletMatch = line.match(/^[\s]*[-*+]\s+(.+)/);
+      if (bulletMatch) {
+        pdf.setFontSize(10); pdf.setFont('helvetica', 'normal');
+        pdf.text('•', margin, y);
+        const wrapped = pdf.splitTextToSize(bulletMatch[1], maxWidth - 15);
+        let bulletY = y;
+        for (const w of wrapped) { if (bulletY + 13 > pageHeight - margin) { pdf.addPage(); bulletY = margin; } pdf.text(w, margin + 15, bulletY); bulletY += 13; }
+        y = bulletY + 3; continue;
+      }
+
+      const numMatch = line.match(/^[\s]*\d+\.\s+(.+)/);
+      if (numMatch) {
+        pdf.setFontSize(10); pdf.setFont('helvetica', 'normal');
+        const num = line.match(/^[\s]*(\d+)\./)?.[1] || '1';
+        pdf.text(`${num}.`, margin, y);
+        const wrapped = pdf.splitTextToSize(numMatch[1], maxWidth - 20);
+        let numY = y;
+        for (const w of wrapped) { if (numY + 13 > pageHeight - margin) { pdf.addPage(); numY = margin; } pdf.text(w, margin + 20, numY); numY += 13; }
+        y = numY + 3; continue;
+      }
+
+      const checkMatch = line.match(/^[\s]*[-*+]\s+\[([ xX])\]\s+(.+)/);
+      if (checkMatch) {
+        pdf.setFontSize(10); pdf.setFont('helvetica', 'normal');
+        const checked = checkMatch[1].toLowerCase() === 'x';
+        pdf.text(checked ? '☑' : '☐', margin, y);
+        const wrapped = pdf.splitTextToSize(checkMatch[2], maxWidth - 15);
+        let checkY = y;
+        for (const w of wrapped) { if (checkY + 13 > pageHeight - margin) { pdf.addPage(); checkY = margin; } pdf.text(w, margin + 15, checkY); checkY += 13; }
+        y = checkY + 3; continue;
+      }
+
+      if (line.includes('|') && line.split('|').length >= 3) {
+        pdf.setFontSize(8); pdf.setFont('helvetica', 'normal');
+        const cells = line.split('|').map(c => c.trim()).filter(c => c);
+        if (cells.length > 1) {
+          const colWidth = maxWidth / cells.length;
+          let x = margin;
+          for (const cell of cells) {
+            const wrapped = pdf.splitTextToSize(cell, colWidth - 4);
+            for (const w of wrapped) { if (y + 11 > pageHeight - margin) { pdf.addPage(); y = margin; } pdf.text(w, x + 2, y); y += 11; }
+            x += colWidth;
+          }
+          y += 2;
+        }
+        continue;
+      }
+
+      let cleanLine = line
+        .replace(/\*\*(.+?)\*\*/g, '$1')
+        .replace(/\*(.+?)\*/g, '$1')
+        .replace(/`(.+?)`/g, '$1')
+        .replace(/#{1,6}\s*/g, '')
+        .trim();
+
+      if (!cleanLine) continue;
+
+      pdf.setFontSize(10); pdf.setFont('helvetica', 'normal');
+      const wrapped = pdf.splitTextToSize(cleanLine, maxWidth);
+      for (const w of wrapped) { if (y + 13 > pageHeight - margin) { pdf.addPage(); y = margin; } pdf.text(w, margin, y); y += 13; }
+      y += 3;
+    }
+
+    pdf.save(`${(searchQuery || topic || 'notes').replace(/[^a-z0-9]/gi, '_')}_notes.pdf`);
+  };
+
+  const handleAskTopicAI = async (question: string) => {
+    if (!question.trim() || !searchQuery && !topic) return;
+    setTopicQA({ question, answer: '', loading: true });
+    try {
+      const resp = await fetch('/api/ask-topic', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic: topic || searchQuery, examType, question, notes: notes.content || '' }),
+      });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || 'Failed');
+      setTopicQA({ question, answer: data.answer || '', loading: false });
+    } catch (e: any) {
+      setTopicQA({ question, answer: `Sorry — ${e?.message || 'could not answer'}`, loading: false });
+    }
+  };
+
+  const handleSolveHomework = async () => {
+    if (!homeworkImage) { setHomeworkError('Please upload a photo first.'); return; }
+    setHomeworkLoading(true); setHomeworkError(''); setHomeworkSolution('');
+    try {
+      const res = await fetch(homeworkImage);
+      const blob = await res.blob();
+      const form = new FormData();
+      form.append('image', blob, homeworkFileName || 'homework.jpg');
+      form.append('subject', homeworkSubject);
+      form.append('examType', examType);
+      const r = await fetch('/api/solve-homework', { method: 'POST', body: form });
+      const data = await r.json();
+      if (!r.ok) throw new Error(data.error || 'Failed to solve');
+      setHomeworkSolution(data.solution || '');
+    } catch (e: any) { setHomeworkError(e?.message || 'Failed to solve homework.'); }
+    finally { setHomeworkLoading(false); }
+  };
+
+  const handleSelectOption = (qid: string, option: string) => {
+    setSelectedOptions(prev => ({ ...prev, [qid]: option }));
+    setEvals(prev => { const next = { ...prev }; delete next[qid]; return next; });
+  };
+
+  const handleSubmitAnswer = async (qid: string) => {
+    const q = questions.find(qq => qq.id === qid);
+    if (!q) return;
+
+    const selected = selectedOptions[qid];
+    const userAns = userAnswers[qid];
+
+    if (q.type === 'mcq') { if (!selected) { setEvals(prev => ({ ...prev, [qid]: { questionId: qid, type: q.type, selectedOption: undefined, evaluated: false } })); return; } }
+    else if (!userAns) { setEvals(prev => ({ ...prev, [qid]: { questionId: qid, type: q.type, userAnswer: undefined, evaluated: false } })); return; }
+
+    setEvals(prev => ({ ...prev, [qid]: { questionId: qid, type: q.type, selectedOption: selected, userAnswer: userAns, evaluated: false } }));
+
+    try {
+      const endpoint = videoAnalysis ? '/api/analyze-video' : '/api/questions';
+      const resp = await fetch(endpoint, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic: searchQuery, examType: examType, questionId: qid, selectedOption: selected, userAnswer: userAns }),
+      });
+      const data = await resp.json();
+
+      if (resp.ok) {
+        const isCorrect = data.isCorrect !== undefined ? data.isCorrect : data.correctAnswer === selected;
+        setEvals(prev => ({
+          ...prev, [qid]: {
+            questionId: qid, type: q.type, selectedOption: data.selectedOption || selected,
+            userAnswer: data.userAnswer !== undefined ? data.userAnswer : userAns,
+            isCorrect, correctAnswer: data.correctAnswer || data.answer,
+            referenceAnswer: data.referenceAnswer || data.correctAnswer || data.answer,
+            explanation: data.explanation || data.feedback, showedAnswer: data.showedAnswer || false, evaluated: true,
+          },
+        }));
+      } else {
+        setEvals(prev => ({ ...prev, [qid]: { questionId: qid, type: q.type, selectedOption: selected, userAnswer: userAns, evaluated: false } }));
+      }
+    } catch (e) {
+      console.error('Answer submission error:', e);
+      setEvals(prev => ({ ...prev, [qid]: { questionId: qid, type: q.type, selectedOption: selected, userAnswer: userAns, evaluated: false } }));
+    }
+  };
+
+  const handleRegenerateQuestions = async () => {
+    if (!searchQuery.trim()) return;
+    setRegenerating(true);
+    try {
+      const resp = await fetch(`/api/questions?topic=${encodeURIComponent(searchQuery)}&regenerate=1`);
+      const data = await resp.json();
+      if (data.questions) {
+        setQuestions(data.questions || []);
+        setEvals({}); setSelectedOptions({}); setUserAnswers({});
+      }
+    } catch (e) { console.error('Regenerate questions error:', e); }
+    finally { setRegenerating(false); }
+  };
+
+  const toggleSection = (key: string) => {
+    setExpandedSections(prev => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  // Touch handlers for video carousel swipe
+  const handleTouchStart = (e: React.TouchEvent) => setTouchStart(e.touches[0].clientX);
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStart === null) return;
+    const touchEnd = e.changedTouches[0].clientX;
+    const diff = touchStart - touchEnd;
+    if (Math.abs(diff) > 50) {
+      if (diff > 0 && currentVideoIndex < videoResults.length - 1) setCurrentVideoIndex(i => i + 1);
+      else if (diff < 0 && currentVideoIndex > 0) setCurrentVideoIndex(i => i - 1);
+    }
+    setTouchStart(null);
+  };
+
+  if (!hasSearched) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-orange-500 selection:text-white flex flex-col">
+        <header className="border-b border-slate-800 bg-slate-900/85 backdrop-blur sticky top-0 z-50 shadow-md safe-area-inset-top">
+          <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+            <div className="flex items-center space-x-3 cursor-pointer" onClick={() => { setHasSearched(false); setTopic(''); }}>
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-orange-500 to-amber-400 flex items-center justify-center shadow-lg shadow-orange-500/20">
+                <Sparkles className="w-6 h-6 text-white" />
+              </div>
+              <div>
+                <h1 className="text-xl font-bold bg-gradient-to-r from-orange-400 to-amber-300 bg-clip-text text-transparent">
+                  Eggsam AI <span className="text-xs px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 font-normal ml-1">India Edition 🇮🇳</span>
+                </h1>
+                <p className="text-xs text-slate-400">Smart Exam Prep &amp; Video Intelligence</p>
+              </div>
+            </div>
+            <div className="flex items-center space-x-4">
+              <span className="text-xs text-slate-400 hidden sm:inline">Target:</span>
+              <select value={examType} onChange={e => setExamType(e.target.value)} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-orange-500">
+                {EXAM_TYPES.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+              </select>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8 flex flex-col">
+          <div className="flex-1 flex flex-col items-center justify-center text-center my-auto py-16">
+            <div className="w-20 h-20 rounded-3xl bg-gradient-to-tr from-orange-500/20 to-amber-500/20 border border-orange-500/30 flex items-center justify-center mb-6 shadow-2xl shadow-orange-500/10 animate-float">
+              <BookOpen className="w-10 h-10 text-orange-400" />
+            </div>
+            <h2 className="text-4xl font-extrabold tracking-tight mb-3 text-white">Ace Your Indian Exams with AI &amp; Top Video Insights</h2>
+            <p className="text-slate-400 max-w-xl mb-8 text-base">
+              Enter any topic, concept, or chapter. Eggsam AI searches Google &amp; YouTube (prioritizing Indian educators like Physics Wallah, Unacademy &amp; Vedantu), extracts expected questions, generates smart notes, and provides an interactive AI tutor.
+            </p>
+
+            <form onSubmit={handleSearch} className="w-full max-w-2xl flex flex-col sm:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-4 top-3.5 w-5 h-5 text-slate-400" />
+                <input
+                  type="text" value={topic} onChange={e => setTopic(e.target.value)}
+                  placeholder="e.g. Electromagnetic Induction, Calculus Integration, Indian Polity..."
+                  className="w-full pl-12 pr-4 py-3 bg-slate-900 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-inner text-sm" required />
+              </div>
+              <button type="submit" disabled={loading} className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-semibold px-8 py-3 rounded-xl transition shadow-lg shadow-orange-500/25 flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50">
+                {loading ? (<> <RefreshCw className="w-5 h-5 animate-spin" /> <span>Analyzing...</span> </>) : (<> <span>Generate Prep</span> <ArrowRight className="w-5 h-5" /> </>)}
+              </button>
+            </form>
+
+            <div className="mt-12 grid grid-cols-2 sm:grid-cols-4 gap-4 text-left max-w-3xl w-full">
+              {[
+                { title: 'YouTube Analysis', desc: 'Top Indian channels parsed' },
+                { title: 'Expected PYQs', desc: 'High weightage question bank' },
+                { title: 'Instant Notes', desc: 'Short notes &amp; formulas' },
+                { title: 'AI Tutor Chat', desc: 'Solve doubts 24/7 in-depth' }
+              ].map((feat, idx) => (
+                <div key={idx} className="bg-slate-900/60 border border-slate-800/80 p-4 rounded-xl animate-fade-in-up" style={{ animationDelay: `${idx * 100}ms` }}>
+                  <h4 className="font-semibold text-orange-400 text-sm">{feat.title}</h4>
+                  <p className="text-xs text-slate-400 mt-1">{feat.desc}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </main>
+
+        <footer className="border-t border-slate-800 bg-slate-900/60 py-6 mt-12 text-center text-xs text-slate-500 safe-area-inset-bottom">
+          <p>Eggsam AI — Empowering Indian Students with AI-Driven Exam Preparation 🇮🇳</p>
+        </footer>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-orange-500 selection:text-white flex flex-col">
+      {/* Header */}
+      <header className="border-b border-slate-800 bg-slate-900/85 backdrop-blur sticky top-0 z-50 shadow-md safe-area-inset-top">
+        <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+          <div className="flex items-center space-x-3 cursor-pointer" onClick={() => { setHasSearched(false); setTopic(''); }}>
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-orange-500 to-amber-400 flex items-center justify-center shadow-lg shadow-orange-500/20">
+              <Sparkles className="w-6 h-6 text-white" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold bg-gradient-to-r from-orange-400 to-amber-300 bg-clip-text text-transparent">
+                Eggsam AI <span className="text-xs px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 font-normal ml-1">India Edition 🇮🇳</span>
+              </h1>
+              <p className="text-xs text-slate-400">Smart Exam Prep &amp; Video Intelligence</p>
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-4">
+            <span className="text-xs text-slate-400 hidden sm:inline">Target:</span>
+            <select value={examType} onChange={e => setExamType(e.target.value)} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-orange-500">
+              {EXAM_TYPES.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+            </select>
+            {!online && <span className="flex items-center space-x-1 text-xs text-red-400"><WifiOff className="w-3 h-3" /><span>Offline</span></span>}
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 flex flex-col">
+        {/* Search Header Bar */}
+        <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4 animate-fade-in">
+          <div className="flex items-center space-x-3 min-w-0">
+            <div className="w-10 h-10 rounded-lg bg-orange-500/20 flex items-center justify-center text-orange-400 font-bold shrink-0">🎯</div>
+            <div className="min-w-0">
+              <h3 className="text-lg font-bold text-white truncate">Topic: {searchQuery}</h3>
+              <p className="text-xs text-slate-400 truncate">Targeting {examType} • Analyzed top YouTube videos &amp; web sources</p>
+            </div>
+          </div>
+          <button onClick={() => setHasSearched(false)} className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-lg border border-slate-700 transition whitespace-nowrap">
+            Search Another Topic
+          </button>
+        </div>
+
+        {/* Desktop Tabs */}
+        {!isMobile && (
+          <div className="flex space-x-2 border-b border-slate-800 pb-2 overflow-x-auto animate-slide-in-up" role="tablist">
+            {TABS.map(tab => {
+              const Icon = tab.icon;
+              return (
+                <button
+                  key={tab.id} onClick={() => setActiveTab(tab.id)} role="tab" aria-selected={activeTab === tab.id}
+                  className={cn('flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-medium transition whitespace-nowrap cursor-pointer', activeTab === tab.id
+                    ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/20'
+                    : 'text-slate-400 hover:text-white hover:bg-slate-900')}
+                >
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Mobile Bottom Navigation */}
+        {isMobile && (
+          <div className="fixed bottom-0 left-0 right-0 bg-slate-900/95 backdrop-blur border-t border-slate-800 z-50 safe-area-inset-bottom animate-slide-in-up" role="tablist">
+            <div className="grid grid-cols-3 gap-1 px-2 py-1.5 max-w-xl mx-auto">
+              {TABS.map((tab, idx) => {
+                const Icon = tab.icon;
+                const isActive = activeTab === tab.id;
+                // Group: Overview+Videos, Notes+Questions, Homework+Chat
+                const groupIdx = Math.floor(idx / 2);
+                return (
+                  <button
+                    key={tab.id} onClick={() => setActiveTab(tab.id)} role="tab" aria-selected={isActive}
+                    className={cn('relative flex flex-col items-center gap-1 px-2 py-2 rounded-xl transition', isActive
+                      ? 'bg-orange-500/20 text-orange-400'
+                      : 'text-slate-400 active:text-slate-300')}
+                  >
+                    <Icon className={cn('w-5 h-5', isActive && 'text-orange-400')} aria-hidden="true" />
+                    <span className="text-[10px] font-medium">{tab.short}</span>
+                    {isActive && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-orange-500 rounded-full" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Tab Contents */}
+        <div className={cn('flex-1 pt-4 animate-fade-in', isMobile && 'pb-24')}>
+          {/* OVERVIEW TAB */}
+          {activeTab === 'overview' && (
+            <div className="space-y-6">
+              {/* Web Results */}
+              <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+                <div className="p-4 border-b border-slate-800 flex items-center justify-between">
+                  <h4 className="text-md font-semibold text-white flex items-center space-x-2"><span>🌐 Top Google Sources &amp; Articles</span></h4>
+                  <span className="text-xs text-slate-400">{webResults.length} results</span>
+                </div>
+                {webResults.length > 0 ? (
+                  <div className="divide-y divide-slate-800">
+                    {webResults.map((res, idx) => (
+                      <div key={idx} className="p-4 hover:bg-slate-800/50 transition">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex-1 min-w-0">
+                            <span className="text-xs text-orange-400 font-medium">{res.source}</span>
+                            <h5 className="font-semibold text-white text-sm mt-1 line-clamp-2">{res.title}</h5>
+                            <p className="text-xs text-slate-400 mt-2 line-clamp-2">{res.snippet}</p>
+                          </div>
+                          <a href={res.url} target="_blank" rel="noreferrer" className="inline-flex items-center space-x-1 text-xs text-orange-400 hover:text-orange-300 mt-3 font-medium shrink-0 whitespace-nowrap">
+                            <span>Visit Source</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-8 text-center text-slate-500"><p>No web results found. Try a different topic.</p></div>
+                )}
+              </div>
+
+              {/* Exam Strategy */}
+              <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl space-y-4">
+                <h4 className="text-md font-semibold text-white flex items-center space-x-2"><span>📊 Exam Weightage &amp; Strategy</span></h4>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div className="bg-slate-800/50 p-4 rounded-xl border border-slate-700/50">
+                    <p className="text-xs text-slate-400 uppercase tracking-wider">Exam Frequency</p>
+                    <p className="text-lg font-bold text-orange-400 mt-1">Very High (Every Year)</p>
+                  </div>
+                  <div className="bg-slate-800/50 p-4 rounded-xl border border-slate-700/50">
+                    <p className="text-xs text-slate-400 uppercase tracking-wider">Avg. Marks Weightage</p>
+                    <p className="text-lg font-bold text-amber-400 mt-1">4 - 8 Marks</p>
+                  </div>
+                  <div className="bg-slate-800/50 p-4 rounded-xl border border-slate-700/50">
+                    <p className="text-xs text-slate-400 uppercase tracking-wider">Difficulty</p>
+                    <p className="text-lg font-bold text-yellow-400 mt-1">Moderate to Advanced</p>
+                  </div>
+                </div>
+                <div className="pt-2 border-t border-slate-800">
+                  <h5 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Recommended Strategy</h5>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Focus heavily on formula derivation and numerical shortcuts demonstrated in Physics Wallah &amp; Unacademy lectures. Practice at least 15 previous year questions to master pattern recognition.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* VIDEOS TAB */}
+          {activeTab === 'videos' && (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between">
+                <h4 className="text-md font-semibold text-white">📺 Analyzed Indian Educational Videos</h4>
+                {isMobile && (
+                  <div className="flex items-center space-x-2 text-xs text-slate-400">
+                    <span>{currentVideoIndex + 1} / {videoResults.length}</span>
+                    <button onClick={() => setCurrentVideoIndex(i => Math.max(0, i - 1))} disabled={currentVideoIndex === 0} className="p-1 text-slate-400 hover:text-white disabled:opacity-30"><ChevronLeft className="w-4 h-4" /></button>
+                    <button onClick={() => setCurrentVideoIndex(i => Math.min(videoResults.length - 1, i + 1))} disabled={currentVideoIndex >= videoResults.length - 1} className="p-1 text-slate-400 hover:text-white disabled:opacity-30"><ArrowRightIcon className="w-4 h-4" /></button>
+                  </div>
+                )}
+              </div>
+
+              {videoResults.length > 0 ? (
+                <div className={cn('space-y-4', isMobile ? 'overflow-x-auto pb-4 snap-x snap-mandatory flex' : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6')}>
+                  {videoResults.map((vid, idx) => (
+                    <div
+                      key={vid.id}
+                      className={cn('bg-slate-900 border border-slate-800 rounded-xl overflow-hidden hover:border-orange-500/50 transition flex flex-col', isMobile ? 'snap-center w-[85%] sm:w-[90%] md:w-[300px] flex-shrink-0' : '')}
+                    >
+                      <div className="relative aspect-video bg-slate-800 flex items-center justify-center">
+                        <img src={vid.thumbnail} alt={vid.title} className="w-full h-full object-cover opacity-80" loading="lazy" />
+                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                          <div className="w-12 h-12 rounded-full bg-orange-500 flex items-center justify-center text-white shadow-lg">
+                            <Play className="w-5 h-5 fill-white ml-0.5" />
+                          </div>
+                        </div>
+                        <span className="absolute bottom-2 right-2 bg-black/80 text-xs px-2 py-0.5 rounded text-white font-medium">{formatDuration(vid.duration)}</span>
+                        {videoAnalysis?.video?.id === vid.id && (
+                          <span className="absolute top-2 left-2 bg-orange-500 text-white text-xs px-2 py-0.5 rounded font-medium animate-pulse-glow">AI Analyzed</span>
+                        )}
+                      </div>
+                      <div className="p-4 flex-1 flex flex-col justify-between">
+                        <div>
+                          <span className="text-xs text-orange-400 font-medium">{vid.channelTitle}</span>
+                          <h5 className="font-semibold text-white text-sm mt-1 line-clamp-2">{vid.title}</h5>
+                        </div>
+                        <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+                          <span>{formatViews(vid.views)}</span>
+                          <span className="text-emerald-400 font-medium">Relevance: {vid.relevanceScore}%</span>
+                        </div>
+                      </div>
+                      <div className="mt-3 p-3 bg-slate-950 rounded-xl border border-slate-700">
+                        <div className="flex items-center space-x-2 text-xs text-slate-400">
+                          <span>Watch in-page:</span>
+                          <button onClick={() => setPlayingVideo(playingVideo === vid.id ? null : vid.id)} className="text-orange-400 hover:text-orange-300 underline cursor-pointer font-medium">
+                            {playingVideo === vid.id ? '❌ Close Player' : '▶️ Watch In-Page'}
+                          </button>
+                        </div>
+                        {playingVideo === vid.id && (
+                          <div className="mt-2 rounded-lg overflow-hidden bg-black animate-fade-in">
+                            <iframe src={`${vid.embedUrl}&autoplay=1`} title={vid.title} className="w-full aspect-video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
+                          </div>
+                        )}
+                        <small className="text-orange-400/60 block mt-1">Video plays inside this page — you never leave Eggsam AI</small>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center text-slate-500 py-12"><p>No videos found for this topic.</p></div>
+              )}
+            </div>
+          )}
+
+          {/* NOTES TAB */}
+          {activeTab === 'notes' && (
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden max-w-4xl mx-auto animate-fade-in">
+              <div className="p-4 sm:p-6 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <h3 className="text-xl font-bold text-white">AI-Generated Revision Notes</h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  {notes.loaded && (
+                    <>
+                      <p className="text-xs text-slate-400 hidden sm:block">
+                        {videoAnalysis?.source ? `Video Analysis: ${videoAnalysis.source}` : 'Wikipedia base + Indian exam pattern structuring'}
+                      </p>
+                      <button onClick={handleDownloadPDFNotes} className="text-xs bg-orange-500/20 text-orange-300 hover:bg-orange-500/30 px-3 py-1.5 rounded-lg border border-orange-500/30 transition flex items-center space-x-1">
+                        <Download className="w-3 h-3" /><span>Download PDF</span>
+                      </button>
+                      <button onClick={() => { const q = prompt('Ask AI about this topic or notes (e.g. "Explain Newton\'s 2nd law in simpler terms"):'); if (q) handleAskTopicAI(q); }} className="text-xs bg-slate-800 text-slate-300 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 transition flex items-center space-x-1">
+                        <Lightbulb className="w-3 h-3" /><span>Ask AI</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {(topicQA.question || topicQA.loading) && (
+                <div className="mx-4 sm:mx-6 mt-4 mb-4 bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2 animate-fade-in-up">
+                  <div className="flex items-center space-x-2"><span className="text-xs font-semibold text-orange-300">Q:</span><span className="text-xs text-slate-200">{topicQA.question}</span></div>
+                  {topicQA.loading ? (
+                    <div className="flex items-center space-x-2 text-xs text-slate-400"><Loader2 className="w-3 h-3 animate-spin" /><span>Thinking…</span></div>
+                  ) : (
+                    <div className="prose prose-invert prose-sm max-w-none text-slate-300 whitespace-pre-line text-xs leading-relaxed">{topicQA.answer}</div>
+                  )}
+                </div>
+              )}
+
+              <div className="p-4 sm:p-6">
+                {notes.loaded ? (
+                  <div className="prose prose-invert max-w-none text-slate-300 space-y-4 text-sm leading-relaxed whitespace-pre-line">
+                    {notes.content}
+                  </div>
+                ) : (
+                  <div className="text-slate-500 italic p-8 text-center">
+                    <p>Generating structured exam notes for <strong>{searchQuery}</strong>...</p>
+                    <p className="mt-4">This uses Wikipedia as base + Indian exam pattern structuring into sections:</p>
+                    <ul className="list-disc list-inside space-y-2 text-slate-400 mt-2 text-left max-w-xs mx-auto">
+                      <li>Core Definition &amp; Formulae</li>
+                      <li>Exam Patterns &amp; Weightage</li>
+                      <li>Solved Example Approach</li>
+                      <li>Revision Checklist</li>
+                      <li>Common Tricks &amp; Pitfalls</li>
+                    </ul>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* QUESTIONS TAB */}
+          {activeTab === 'questions' && (
+            <div className="space-y-4 max-w-3xl mx-auto">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <h4 className="text-md font-semibold text-white">🎯 Most Expected Exam Questions (PYQ Based)</h4>
+                <button onClick={handleRegenerateQuestions} disabled={regenerating} className="bg-orange-500/10 text-orange-300 hover:bg-orange-500/20 border border-orange-500/30 px-4 py-2 rounded-lg text-xs font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1">
+                  {regenerating ? <RefreshCw className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                  Generate More PYQs
+                </button>
+              </div>
+
+              {questions.length > 0 ? (
+                questions.map((q) => {
+                  const ev = evals[q.id];
+                  const selected = selectedOptions[q.id];
+                  const userAns = userAnswers[q.id];
+                  const isExpanded = expandedSections[`q-${q.id}`];
+
+                  return (
+                    <div key={q.id} className="bg-slate-900 border border-slate-800 p-4 sm:p-6 rounded-xl space-y-4 animate-fade-in-up">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs px-2.5 py-1 rounded-full bg-orange-500/20 text-orange-300 font-semibold">
+                          Weightage: {q.marks} Marks ({q.importance} Importance)
+                        </span>
+                        {q.source && (
+                          <span className="text-xs px-2.5 py-1 rounded-full bg-blue-900/30 text-blue-300 font-semibold border border-blue-500/20">
+                            Source: {q.source}
+                          </span>
+                        )}
+                        <span className={cn('text-xs px-2.5 py-1 rounded-full font-semibold border', getTypeBadgeColor(q.type))}>
+                          {q.type}
+                        </span>
+                      </div>
+                      <h5 className="font-semibold text-white text-base">{q.question}</h5>
+
+                      {/* MCQ */}
+                      {q.type === 'mcq' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+                          {q.options?.map((opt, i) => {
+                            const isSelected = selected === opt;
+                            return (
+                              <div key={i} onClick={() => handleSelectOption(q.id, opt)} className={cn('cursor-pointer px-3 py-3 rounded-lg text-sm transition border', isSelected
+                                ? 'bg-orange-500/20 border-orange-400 text-white'
+                                : 'bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-orange-500/50 hover:text-orange-300')}>
+                                {opt}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* Non-MCQ */}
+                      {q.type !== 'mcq' && (
+                        <div className="pt-2">
+                          <textarea
+                            value={userAns || ''}
+                            onChange={e => setUserAnswers(prev => ({ ...prev, [q.id]: e.target.value }))}
+                            placeholder={q.type === 'numerical' ? 'e.g. 0.45 A' : 'Write your answer here...'}
+                            rows={q.type === 'long-answer' || q.type === 'descriptive' ? 4 : 2}
+                            className="w-full min-h-[80px] bg-slate-800/60 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-orange-500 transition"
+                          />
+                          <p className="text-[10px] text-slate-500 mt-1">
+                            {q.type === 'numerical'
+                              ? 'Include units (e.g. 0.45 A). You will self-assess against the reference answer.'
+                              : 'Type your answer, then submit — the reference answer will be revealed so you can compare.'}
+                          </p>
+                        </div>
+                      )}
+
+                      <button
+                        onClick={() => handleSubmitAnswer(q.id)}
+                        disabled={q.type === 'mcq' ? !selected : !userAns}
+                        className="bg-orange-500/20 text-orange-300 hover:bg-orange-500/30 px-3 py-2 rounded-lg border border-orange-500/30 text-xs font-medium mt-2 inline-block disabled:opacity-40 disabled:cursor-not-allowed transition w-full sm:w-auto"
+                      >
+                        {ev?.evaluated ? 'Re-check Answer' : 'Submit Answer'}
+                      </button>
+
+                      {/* Answer/Explanation */}
+                      {ev?.evaluated && (
+                        <div className={cn('bg-slate-950 p-4 rounded-lg border mt-3 text-xs space-y-2', ev.isCorrect ? 'border-emerald-500/40' : 'border-amber-500/40')}>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {ev.isCorrect !== undefined ? (
+                              <span className={cn('font-semibold', ev.isCorrect ? 'text-emerald-400' : 'text-red-400')}>
+                                {ev.isCorrect ? '✓ Correct!' : '✗ Not correct'}
+                              </span>
+                            ) : (
+                              <span className="font-semibold text-amber-400">Submitted — reference revealed</span>
+                            )}
+                            {ev.userAnswer !== undefined && (
+                              <span className="text-slate-400">Your answer: {ev.userAnswer}</span>
+                            )}
+                            {ev.selectedOption && ev.type === 'mcq' && (
+                              <span className="text-slate-400">Your answer: {ev.selectedOption}</span>
+                            )}
+                          </div>
+                          {ev.referenceAnswer && (
+                            <div className="text-slate-300">
+                              <span className="text-blue-400 font-semibold text-xs block">Reference answer:</span>
+                              <span className="text-slate-200">{ev.referenceAnswer}</span>
+                            </div>
+                          )}
+                          {!ev.isCorrect && ev.correctAnswer && ev.type === 'mcq' && (
+                            <div className="text-slate-300">
+                              <span className="text-emerald-400 font-semibold text-xs block">Correct option:</span>
+                              {ev.correctAnswer}
+                            </div>
+                          )}
+                          {ev.explanation && <p className="text-slate-400 leading-relaxed">{ev.explanation}</p>}
+                        </div>
+                      )}
+
+                      {!ev?.evaluated && (
+                        <p className="text-slate-500 text-xs">
+                          {q.type === 'mcq'
+                            ? selected ? `Picked: ${selected} — submit your answer to get feedback.` : 'Pick an option, then submit your answer.'
+                            : userAns ? `Draft answer entered — submit to reveal the reference answer.` : 'Type your answer above, then submit.'}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="text-center text-slate-500 py-12"><p>No questions generated yet.</p></div>
+              )}
+
+              {/* Education-site questions */}
+              {eduQuestions.length > 0 && (
+                <div className="mt-10">
+                  <h4 className="text-md font-semibold text-white mb-4 flex items-center space-x-2">
+                    <ExternalLink className="w-4 h-4" /> <span>Browsed Education Questions</span>
+                    <span className="ml-auto text-xs text-slate-400 font-normal">NCERT / Vedantu / Byju's / Toppr</span>
+                  </h4>
+                  <div className="space-y-3">
+                    {eduQuestions.map((q, idx) => (
+                      <div key={idx} className="bg-slate-800/50 border border-slate-700/60 p-5 rounded-xl">
+                        <h5 className="font-semibold text-white text-sm mb-2">{q.question}</h5>
+                        <div className="bg-slate-900 p-3 rounded-lg text-sm text-slate-200 border border-slate-700/40">
+                          <span className="text-blue-400 font-semibold text-xs">Solution:</span>{' '}
+                          {q.answer || 'Solution not available on the source page.'}
+                        </div>
+                        <div className="flex items-center space-x-2 mt-3 text-xs text-slate-400">
+                          <span className="text-slate-500">Source: {q.source}</span>
+                          <a href={q.url} target="_blank" rel="noreferrer" className="text-xs text-orange-400 hover:text-orange-300 underline">Open source page</a>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* HOMEWORK TAB */}
+          {activeTab === 'homework' && (
+            <div className="max-w-3xl mx-auto space-y-4">
+              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h4 className="text-md font-semibold text-white">📷 Homework Solver</h4>
+                <span className="text-xs text-slate-400">Upload a photo of your homework → AI solves it step by step</span>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-4 items-start">
+                <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+                  <label className="block text-xs font-medium text-slate-400 uppercase tracking-wider">Homework photo</label>
+                  <input type="file" accept="image/*" onChange={handleHomeworkFile}
+                    className="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-orange-500 file:text-white file:text-xs file:font-semibold hover:file:bg-orange-400 cursor-pointer" />
+                  {homeworkImage && (
+                    <div className="relative rounded-lg overflow-hidden border border-slate-700">
+                      <img src={homeworkImage} alt="Homework upload" className="w-full max-h-64 object-contain bg-slate-950" />
+                      <button type="button" onClick={() => { setHomeworkImage(null); setHomeworkFileName(''); setHomeworkSolution(''); }}
+                        className="absolute top-2 right-2 bg-black/70 hover:bg-black text-white text-xs px-2 py-1 rounded">Remove</button>
+                    </div>
+                  )}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <input value={homeworkSubject} onChange={e => setHomeworkSubject(e.target.value)} placeholder="Subject (e.g. Physics)"
+                      className="bg-slate-800/60 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-orange-500" />
+                    <input value={examType} onChange={e => setExamType(e.target.value)} placeholder="Exam (e.g. JEE / NEET)"
+                      className="bg-slate-800/60 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-orange-500" />
+                  </div>
+                  <button onClick={handleSolveHomework} disabled={homeworkLoading || !homeworkImage}
+                    className="w-full bg-orange-500 hover:bg-orange-400 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg text-sm flex items-center justify-center space-x-2 transition">
+                    {homeworkLoading ? (<><Loader2 className="w-4 h-4 animate-spin" /><span>Solving...</span></>) : (<><Camera className="w-4 h-4" /><span>Solve with AI</span></>)}
+                  </button>
+                  {homeworkError && (
+                    <div className="bg-red-900/30 border border-red-500/30 text-red-300 text-xs rounded-lg p-3">{homeworkError}</div>
+                  )}
+                  <p className="text-[10px] text-slate-500">Images are sent to OpenRouter for AI processing only and are not stored. Max 6MB.</p>
+                </div>
+
+                <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 min-h-[200px] max-h-[420px] overflow-y-auto">
+                  {homeworkSolution ? (
+                    <div className="prose prose-invert prose-sm max-w-none"><ReactMarkdown remarkPlugins={[remarkGfm]}>{homeworkSolution}</ReactMarkdown></div>
+                  ) : (
+                    <div className="flex flex-col items-center justify-center h-full text-center text-slate-500 space-y-2">
+                      <Upload className="w-10 h-10 opacity-50" /><p className="text-xs">Your step-by-step solution will appear here.</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* CHAT TAB */}
+          {activeTab === 'chat' && (
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl flex flex-col h-[600px] max-w-4xl mx-auto animate-fade-in">
+              <div className="p-4 border-b border-slate-800 flex items-center space-x-3 bg-slate-900/90 rounded-t-2xl">
+                <div className="w-8 h-8 rounded-full bg-orange-500 flex items-center justify-center text-white font-bold text-xs">AI</div>
+                <div className="flex-1"><h5 className="font-semibold text-white text-sm">Eggsam AI Personal Tutor</h5><p className="text-xs text-slate-400">Trained on Indian exam syllabi &amp; video transcripts</p></div>
+                <button type="button" onClick={() => setVoiceMode(!voiceMode)} title={voiceMode ? 'Voice mode ON (click to mute)' : 'Voice mode OFF (click to enable)'}
+                  className={cn('p-2 rounded-lg transition cursor-pointer border', voiceMode
+                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'
+                    : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white')}>
+                  {voiceMode ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-4 space-y-4">
+                {chatMessages.map((msg, idx) => (
+                  <div key={idx} className={cn('flex items-start space-x-3', msg.role === 'user' ? 'flex-row-reverse space-x-reverse' : '')}>
+                    <div className={cn('w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0', msg.role === 'user'
+                      ? 'bg-orange-500 text-white' : 'bg-slate-800 text-orange-400 border border-slate-700')}>
+                      {msg.role === 'user' ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
+                    </div>
+                    <div className={cn('max-w-[75%] p-4 rounded-2xl text-sm', msg.role === 'user'
+                      ? 'bg-orange-500 text-white rounded-tr-none' : 'bg-slate-800/90 border border-slate-700 text-slate-200 rounded-tl-none')}>
+                      {msg.content}
+                    </div>
+                  </div>
+                ))}
+                {chatLoading && (
+                  <div className="flex items-center space-x-3">
+                    <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-orange-400"><Bot className="w-4 h-4" /></div>
+                    <div className="bg-slate-800 border border-slate-700 p-4 rounded-2xl rounded-tl-none text-slate-400 text-xs flex items-center space-x-2">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" /><span>AI tutor is analyzing...</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <form onSubmit={handleSendMessage} className="p-4 border-t border-slate-800 flex gap-3 bg-slate-900/90 rounded-b-2xl">
+                <button type="button" onClick={startVoiceInput} title={isRecording ? 'Stop recording' : 'Voice input'}
+                  className={cn('p-3 rounded-xl transition flex items-center justify-center cursor-pointer border', isRecording
+                    ? 'bg-red-500 text-white border-red-400 animate-pulse' : 'bg-slate-800 text-slate-300 border-slate-700 hover:text-white hover:border-orange-500')}>
+                  {isRecording ? <span className="w-3 h-3 bg-white rounded-full animate-pulse" /> : <Mic className="w-4 h-4" />}
+                </button>
+                <input type="text" value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(e as unknown as React.FormEvent); } }}
+                  placeholder="Ask any doubt, numerical problem or concept clarification... (or tap the mic 🎤)"
+                  className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-orange-500" />
+                <button type="submit" disabled={chatLoading} className="bg-orange-500 hover:bg-orange-600 text-white px-6 py-3 rounded-xl font-semibold transition flex items-center justify-center cursor-pointer disabled:opacity-50">
+                  <Send className="w-4 h-4" />
+                </button>
+              </form>
+            </div>
+          )}
         </div>
       </main>
+
+      <footer className="border-t border-slate-800 bg-slate-900/60 py-6 mt-12 text-center text-xs text-slate-500 safe-area-inset-bottom">
+        <p>Eggsam AI — Empowering Indian Students with AI-Driven Exam Preparation 🇮🇳</p>
+      </footer>
     </div>
   );
 }
