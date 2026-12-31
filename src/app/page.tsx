@@ -4,6 +4,20 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import jsPDF from 'jspdf';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+
+// AdSense banner component
+const AdBanner = ({ adSlot }: { adSlot: string }) => (
+  <div className="my-6 flex justify-center">
+    <ins
+      className="adsbygoogle"
+      style={{ display: 'block', textAlign: 'center' }}
+      data-ad-client="ca-pub-4046633623241372"
+      data-ad-slot={adSlot}
+      data-ad-format="auto"
+      data-full-width-responsive="true"
+    />
+  </div>
+);
 import {
   Search, BookOpen, Video, HelpCircle, MessageSquare,
   CheckCircle, ArrowRight, Sparkles, ExternalLink, Play,
@@ -629,71 +643,261 @@ export default function Home() {
 
   if (!hasSearched) {
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-orange-500 selection:text-white flex flex-col">
-        <header className="border-b border-slate-800 bg-slate-900/85 backdrop-blur sticky top-0 z-50 shadow-md safe-area-inset-top">
-          <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
-            <div className="flex items-center space-x-3 cursor-pointer" onClick={() => { setHasSearched(false); setTopic(''); }}>
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-orange-500 to-amber-400 flex items-center justify-center shadow-lg shadow-orange-500/20">
-                <Sparkles className="w-6 h-6 text-white" />
-              </div>
-              <div>
-                <h1 className="text-xl font-bold bg-gradient-to-r from-orange-400 to-amber-300 bg-clip-text text-transparent">
-                  Akshsam AI <span className="text-xs px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 font-normal ml-1">India Edition 🇮🇳</span>
-                </h1>
-                <p className="text-xs text-slate-400">Smart Exam Prep &amp; Video Intelligence</p>
-              </div>
+      <div className="min-h-screen bg-[#050914] text-slate-100 font-sans selection:bg-orange-500 selection:text-white flex flex-col pb-24 md:pb-0">
+        {/* Top Header - Mobile */}
+        <header className="md:hidden px-5 pt-6 pb-2 flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-orange-600 to-amber-500 flex items-center justify-center shadow-lg shadow-orange-500/20">
+              <Sparkles className="w-6 h-6 text-white" />
             </div>
-            <div className="flex items-center space-x-4">
-              <span className="text-xs text-slate-400 hidden sm:inline">Target:</span>
-              <select value={examType} onChange={e => setExamType(e.target.value)} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-orange-500">
-                {EXAM_TYPES.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-              </select>
+            <div>
+              <h1 className="text-xl font-bold text-white tracking-tight leading-tight">
+                Akshsam AI
+              </h1>
+              <p className="text-[11px] text-slate-400 font-medium">Study Smart. Score High.</p>
+            </div>
+          </div>
+          <div className="flex items-center space-x-3">
+            <button className="w-10 h-10 rounded-full bg-slate-900/80 border border-slate-800 flex items-center justify-center text-slate-300">
+              <Moon className="w-5 h-5" />
+            </button>
+            <div className="relative">
+              <button className="w-10 h-10 rounded-full bg-slate-900/80 border border-slate-800 flex items-center justify-center text-slate-300">
+                <Bell className="w-5 h-5" />
+              </button>
+              <span className="absolute top-2 right-2.5 w-2.5 h-2.5 bg-red-500 border-2 border-[#050914] rounded-full"></span>
             </div>
           </div>
         </header>
 
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-8 flex flex-col">
-          <div className="flex-1 flex flex-col items-center justify-center text-center my-auto py-16">
-            <div className="w-20 h-20 rounded-3xl bg-gradient-to-tr from-orange-500/20 to-amber-500/20 border border-orange-500/30 flex items-center justify-center mb-6 shadow-2xl shadow-orange-500/10 animate-float">
-              <BookOpen className="w-10 h-10 text-orange-400" />
+        {/* Desktop Header - shown on md and up */}
+        <header className="hidden md:flex md:items-center md:justify-between md:px-8 md:py-4 md:bg-[#050914] md:border-b md:border-slate-900">
+          <div className="flex items-center space-x-3 cursor-pointer" onClick={() => { setHasSearched(false); setTopic(''); }}>
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-orange-500 to-amber-400 flex items-center justify-center shadow-lg shadow-orange-500/20">
+              <Sparkles className="w-6 h-6 text-white" />
             </div>
-            <h2 className="text-4xl font-extrabold tracking-tight mb-3 text-white">Ace Your Indian Exams with AI &amp; Top Video Insights</h2>
-            <p className="text-slate-400 max-w-xl mb-8 text-base">
-              Enter any topic, concept, or chapter. Akshsam AI searches Google &amp; YouTube (prioritizing Indian educators like Physics Wallah, Unacademy &amp; Vedantu), extracts expected questions, generates smart notes, and provides an interactive AI tutor.
-            </p>
-
-            <form onSubmit={handleSearch} className="w-full max-w-2xl flex flex-col sm:flex-row gap-3">
-              <div className="relative flex-1">
-                <Search className="absolute left-4 top-3.5 w-5 h-5 text-slate-400" />
-                <input
-                  type="text" value={topic} onChange={e => setTopic(e.target.value)}
-                  placeholder="e.g. Electromagnetic Induction, Calculus Integration, Indian Polity..."
-                  className="w-full pl-12 pr-4 py-3 bg-slate-900 border border-slate-700 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 shadow-inner text-sm" required />
-              </div>
-              <button type="submit" disabled={loading} className="bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white font-semibold px-8 py-3 rounded-xl transition shadow-lg shadow-orange-500/25 flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-50">
-                {loading ? (<> <RefreshCw className="w-5 h-5 animate-spin" /> <span>Analyzing...</span> </>) : (<> <span>Generate Prep</span> <ArrowRight className="w-5 h-5" /> </>)}
-              </button>
-            </form>
-
-            <div className="mt-12 grid grid-cols-2 sm:grid-cols-4 gap-4 text-left max-w-3xl w-full">
-              {[
-                { title: 'YouTube Analysis', desc: 'Top Indian channels parsed' },
-                { title: 'Expected PYQs', desc: 'High weightage question bank' },
-                { title: 'Instant Notes', desc: 'Short notes &amp; formulas' },
-                { title: 'AI Tutor Chat', desc: 'Solve doubts 24/7 in-depth' }
-              ].map((feat, idx) => (
-                <div key={idx} className="bg-slate-900/60 border border-slate-800/80 p-4 rounded-xl animate-fade-in-up" style={{ animationDelay: `${idx * 100}ms` }}>
-                  <h4 className="font-semibold text-orange-400 text-sm">{feat.title}</h4>
-                  <p className="text-xs text-slate-400 mt-1">{feat.desc}</p>
-                </div>
-              ))}
+            <div>
+              <h1 className="text-xl font-bold bg-gradient-to-r from-orange-400 to-amber-300 bg-clip-text text-transparent">
+                Akshsam AI <span className="text-xs px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 font-normal ml-1">India Edition 🇮🇳</span>
+              </h1>
+              <p className="text-xs text-slate-400">Smart Exam Prep &amp; Video Intelligence</p>
             </div>
           </div>
+          <div className="flex items-center space-x-4">
+            <span className="text-xs text-slate-400">Target:</span>
+            <select value={examType} onChange={e => setExamType(e.target.value)} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-orange-500">
+              {EXAM_TYPES.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+            </select>
+            {!online && <span className="flex items-center space-x-1 text-xs text-red-400"><WifiOff className="w-3 h-3" /><span>Offline</span></span>}
+          </div>
+        </header>
+
+        <main className="flex-1 px-5 py-4 space-y-6 md:px-8 md:max-w-7xl md:mx-auto md:space-y-8">
+          {/* Search Bar */}
+          <div className="relative group">
+            <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
+              <Search className="w-5 h-5 text-slate-500" />
+            </div>
+            <form onSubmit={handleSearch}>
+              <input
+                type="text"
+                value={topic}
+                onChange={e => setTopic(e.target.value)}
+                placeholder="Search anything... (e.g. Class 11 Math Ch 10)"
+                className="w-full pl-12 pr-12 py-4 bg-[#0F172A]/60 border border-slate-800 rounded-2xl text-white placeholder-slate-500 focus:outline-none focus:border-orange-500/50 focus:ring-1 focus:ring-orange-500/20 shadow-inner text-[15px]"
+                required
+              />
+            </form>
+            <div className="absolute inset-y-0 right-4 flex items-center">
+              <button className="text-slate-400">
+                <Settings className="w-5 h-5 rotate-90" />
+              </button>
+            </div>
+          </div>
+
+          {/* Chips - Mobile horizontal scroll, Desktop centered flex-wrap */}
+          <div className="flex items-center space-x-3 overflow-x-auto no-scrollbar pb-1 md:flex-wrap md:justify-center md:pb-0 md:gap-2">
+            <button className="px-5 py-2.5 rounded-full bg-gradient-to-r from-orange-600 to-amber-500 text-white text-xs font-bold shadow-lg shadow-orange-600/20 flex items-center space-x-1 shrink-0">
+              <Target className="w-3.5 h-3.5" />
+              <span>JEE</span>
+            </button>
+            {['NEET', 'Class 11', 'Class 12', 'CBSE'].map((chip) => (
+              <button key={chip} className="px-5 py-2.5 rounded-full bg-slate-900/80 border border-slate-800 text-slate-400 text-xs font-semibold shrink-0 hover:text-white transition">
+                {chip} {chip === 'Class 11' && <ChevronDown className="w-3 h-3 inline ml-0.5" />}
+              </button>
+            ))}
+          </div>
+
+          {/* Hero Banner - Mobile: tall with side image, Desktop: wider, shorter, centered content */}
+          <div className="relative overflow-hidden rounded-[32px] bg-[#1E293B] border border-slate-800 shadow-2xl h-[200px] md:h-[160px] md:rounded-3xl">
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0F172A] via-[#0F172A]/60 to-transparent z-10"></div>
+            <img
+              src="https://img.freepik.com/premium-photo/cool-anime-boy-with-white-hair-red-eyes-wearing-black-suit_1029473-51820.jpg"
+              alt="AI Study Companion"
+              className="absolute right-0 top-0 h-full w-[60%] object-cover object-center opacity-80 md:w-[50%] md:opacity-60"
+            />
+            <div className="relative z-20 h-full flex flex-col justify-center p-7 space-y-3 md:p-8 md:max-w-[60%]">
+              <h2 className="text-2xl font-extrabold text-white leading-tight md:text-3xl">
+                Your <span className="text-orange-500">AI Study</span><br />Companion
+              </h2>
+              <p className="text-[11px] text-slate-400 font-medium tracking-wide uppercase md:text-xs">
+                Learn • Practice • Revise • Excel
+              </p>
+              <button onClick={() => { setTopic('JEE Physics'); }} className="w-fit bg-orange-600 hover:bg-orange-500 text-white text-[13px] font-bold py-2.5 px-6 rounded-full flex items-center space-x-2 transition shadow-lg shadow-orange-600/20 md:text-sm">
+                <span>Explore Features</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+            {/* Carousel dots */}
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex space-x-1.5 md:hidden">
+              <div className="w-5 h-1.5 rounded-full bg-orange-600"></div>
+              <div className="w-1.5 h-1.5 rounded-full bg-slate-600"></div>
+              <div className="w-1.5 h-1.5 rounded-full bg-slate-600"></div>
+            </div>
+          </div>
+
+          {/* Features Grid - Mobile: 4 cols, Desktop: 8 cols with larger cards */}
+          <div className="grid grid-cols-4 gap-3 md:grid-cols-8 md:gap-4">
+            {[
+              { id: 'notes', label: 'AI Notes', sub: 'Chapter Summary', icon: BookOpen, color: 'text-orange-500', bg: 'bg-orange-500/10' },
+              { id: 'videos', label: 'Videos', sub: 'Watch Lectures', icon: Play, color: 'text-blue-500', bg: 'bg-blue-500/10' },
+              { id: 'questions', label: 'PYQs', sub: 'Previous Year Qs', icon: FileText, color: 'text-purple-500', bg: 'bg-purple-500/10' },
+              { id: 'practice', label: 'Practice Tests', sub: 'Take Tests', icon: CheckCircle, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
+              { id: 'flashcards', label: 'Flashcards', sub: 'Revise Smartly', icon: RotateCcw, color: 'text-pink-500', bg: 'bg-pink-500/10' },
+              { id: 'chat', label: 'AI Tutor', sub: 'Ask Anything', icon: Bot, color: 'text-indigo-500', bg: 'bg-indigo-500/10' },
+              { id: 'mindmaps', label: 'Mind Maps', sub: 'Visual Learning', icon: Share2, color: 'text-teal-500', bg: 'bg-teal-500/10' },
+              { id: 'progress', label: 'Progress', sub: 'Track Your Growth', icon: Award, color: 'text-amber-500', bg: 'bg-amber-500/10' },
+            ].map((feat) => (
+              <button
+                key={feat.id}
+                onClick={() => {
+                  if (feat.id === 'chat') { setHasSearched(true); setActiveTab('chat'); setSearchQuery('General Doubt'); }
+                  else if (feat.id === 'notes') { setTopic('Physics Chapter 1'); }
+                  else { setTopic('JEE Physics Important Questions'); }
+                }}
+                className="col-span-1 md:col-span-2 bg-slate-900/40 border border-slate-800/60 rounded-2xl p-3 md:p-4 flex flex-col md:flex-row md:items-center md:space-x-3 md:space-y-0 text-center md:text-left space-y-2 hover:border-orange-500/30 transition active:scale-95 cursor-pointer"
+              >
+                <div className={cn('w-10 h-10 md:w-12 md:h-12 rounded-xl flex items-center justify-center mb-1 md:mb-0 md:shrink-0', feat.bg)}>
+                  <feat.icon className={cn('w-5 h-5 md:w-6 md:h-6', feat.color)} />
+                </div>
+                <div className="space-y-0.5">
+                  <p className="text-[11px] md:text-sm font-bold text-white leading-tight">{feat.label}</p>
+                  <p className="text-[8px] md:text-xs text-slate-500 font-medium whitespace-nowrap">{feat.sub}</p>
+                </div>
+              </button>
+            ))}
+          </div>
+
+          {/* Recommended Section - Mobile: single card, Desktop: side-by-side layout with more details */}
+          <section className="space-y-4 pt-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <Star className="w-5 h-5 text-orange-500 fill-orange-500" />
+                <h3 className="text-lg font-bold text-white md:text-xl">Recommended for You</h3>
+              </div>
+              <button onClick={() => setTopic('Class 11 Maths Straight Lines')} className="text-xs font-bold text-slate-400 hover:text-white transition flex items-center space-x-1 cursor-pointer md:text-sm">
+                <span>See All</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div onClick={() => setTopic('Class 11 Maths Straight Lines')} className="bg-slate-900/40 border border-slate-800 rounded-3xl p-4 flex items-center space-x-4 cursor-pointer hover:border-orange-500/40 transition md:p-6 md:space-x-6">
+              <div className="relative w-32 aspect-video rounded-2xl overflow-hidden shrink-0 shadow-lg md:w-48 md:h-27">
+                <img
+                  src="https://img.youtube.com/vi/S-WByC-kEgs/maxresdefault.jpg"
+                  alt="Straight Lines"
+                  className="w-full h-full object-cover"
+                />
+                <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
+                  <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center">
+                    <Play className="w-4 h-4 text-white fill-white ml-0.5" />
+                  </div>
+                </div>
+                <div className="absolute bottom-1.5 right-1.5 bg-black/80 text-[9px] font-bold px-1.5 py-0.5 rounded text-white md:text-xs">
+                  24:18
+                </div>
+              </div>
+              <div className="flex-1 space-y-1.5 md:space-y-2">
+                <h4 className="text-[13px] font-bold text-white leading-tight line-clamp-2 md:text-base md:line-clamp-3">
+                  Straight Lines – Full Chapter (Class 11 Maths)
+                </h4>
+                <div className="flex items-center space-x-1.5">
+                  <div className="w-4 h-4 rounded-full bg-red-600 flex items-center justify-center text-white">
+                    <Play className="w-2.5 h-2.5 fill-current" />
+                  </div>
+                  <p className="text-[10px] text-slate-400 font-medium md:text-sm">YouTube • Physics Wallah</p>
+                </div>
+                <div className="px-2.5 py-1 rounded-full bg-orange-600/10 border border-orange-600/20 text-[9px] font-bold text-orange-500 w-fit md:text-xs md:px-3 md:py-1.5">
+                  Chapter 10
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Quick AI Help - Mobile: 5 cols, Desktop: horizontal row with 5 items */}
+          <section className="space-y-4 pt-2 pb-8 md:pb-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2">
+                <Zap className="w-5 h-5 text-orange-500 fill-orange-500" />
+                <h3 className="text-lg font-bold text-white md:text-xl">Quick AI Help</h3>
+              </div>
+              <button onClick={() => { setHasSearched(true); setActiveTab('chat'); }} className="text-xs font-bold text-slate-400 hover:text-white transition flex items-center space-x-1 cursor-pointer md:text-sm">
+                <span>View All</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-500 font-medium md:text-sm">Choose a mode:</p>
+
+            <div className="grid grid-cols-5 gap-2 md:grid-cols-5 md:gap-4">
+              {[
+                { label: 'Teach Me', icon: BookOpen },
+                { label: 'Give Hint', icon: Lightbulb },
+                { label: 'Solve Stepwise', icon: FileText },
+                { label: 'Quiz Me', icon: Brain },
+                { label: 'Quick Revision', icon: RotateCcw },
+              ].map((mode) => (
+                <button key={mode.label} onClick={() => { setHasSearched(true); setActiveTab('chat'); setChatMessages([{ role: 'user', content: `Please ${mode.label.toLowerCase()} for my exam prep.` }]); }} className="flex flex-col items-center space-y-2 group active:scale-95 transition cursor-pointer">
+                  <div className="w-full aspect-square rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center justify-center text-orange-500 group-hover:border-orange-500/50 transition shadow-inner md:w-20 md:h-20">
+                    <mode.icon className="w-6 h-6 md:w-7 md:h-7" />
+                  </div>
+                  <span className="text-[9px] font-bold text-slate-400 text-center leading-tight group-hover:text-white transition md:text-xs">
+                    {mode.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </section>
         </main>
 
-        <footer className="border-t border-slate-800 bg-slate-900/60 py-6 mt-12 text-center text-xs text-slate-500 safe-area-inset-bottom">
-          <p>Akshsam AI — Empowering Indian Students with AI-Driven Exam Preparation 🇮🇳</p>
-        </footer>
+        {/* Bottom Navigation - Mobile only */}
+        <nav className="md:hidden fixed bottom-6 left-5 right-5 bg-slate-900/90 backdrop-blur-xl border border-slate-800 h-18 rounded-[28px] shadow-2xl z-50 flex items-center justify-around px-2">
+          {[
+            { id: 'home', label: 'Home', icon: HomeIcon },
+            { id: 'notes', label: 'Notes', icon: FileText },
+            { id: 'videos', label: 'Videos', icon: Play },
+            { id: 'chat', label: 'AI Tutor', icon: Bot },
+            { id: 'more', label: 'More', icon: LayoutGrid },
+          ].map((item) => {
+            const isActive = item.id === 'home';
+            return (
+              <button
+                key={item.id}
+                onClick={() => {
+                  if (item.id === 'notes') { setHasSearched(true); setActiveTab('notes'); }
+                  if (item.id === 'videos') { setHasSearched(true); setActiveTab('videos'); }
+                  if (item.id === 'chat') { setHasSearched(true); setActiveTab('chat'); }
+                }}
+                className={cn(
+                  'flex items-center space-x-2 py-2.5 px-4 rounded-2xl transition-all duration-300 active:scale-90 cursor-pointer',
+                  isActive ? 'bg-orange-600/20 text-orange-500 border border-orange-500/20' : 'text-slate-500'
+                )}
+              >
+                <item.icon className={cn('w-5 h-5', isActive ? 'text-orange-500' : '')} />
+                {isActive && <span className="text-xs font-bold">{item.label}</span>}
+              </button>
+            );
+          })}
+        </nav>
       </div>
     );
   }
@@ -821,6 +1025,9 @@ export default function Home() {
                 )}
               </div>
 
+              {/* Ad Banner - After Web Results */}
+              <AdBanner adSlot="2345678901" />
+
               {/* Exam Strategy */}
               <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl space-y-4">
                 <h4 className="text-md font-semibold text-white flex items-center space-x-2"><span>📊 Exam Weightage &amp; Strategy</span></h4>
@@ -863,6 +1070,7 @@ export default function Home() {
               </div>
 
               {videoResults.length > 0 ? (
+                <>
                 <div className={cn('space-y-4', isMobile ? 'overflow-x-auto pb-4 snap-x snap-mandatory flex' : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6')}>
                   {videoResults.map((vid, idx) => (
                     <div
@@ -908,6 +1116,10 @@ export default function Home() {
                     </div>
                   ))}
                 </div>
+
+                {/* Ad Banner - After Videos Grid */}
+                <AdBanner adSlot="3456789012" />
+                </>
               ) : (
                 <div className="text-center text-slate-500 py-12"><p>No videos found for this topic.</p></div>
               )}
