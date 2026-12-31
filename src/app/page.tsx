@@ -25,7 +25,8 @@ import {
   Camera, Upload, Loader2, Menu, X, ChevronDown, ChevronUp, Download, Wifi, WifiOff, Zap,
   Home as HomeIcon, Bookmark, Settings, RotateCcw, Trash2, Edit3, Share2, Star, Target, Brain, Lightbulb,
   Image, Mic2, Volume1, VolumeX as VolumeXIcon, Bell, BellOff, Palette, Moon, Sun, Globe,
-  LayoutGrid, List, Grid, ArrowLeft, ArrowRight as ArrowRightIcon, Maximize2, Minimize2
+  LayoutGrid, List, Grid, ArrowLeft, ArrowRight as ArrowRightIcon, Maximize2, Minimize2,
+  Flag, GraduationCap, Cpu
 } from 'lucide-react';
 
 interface WebResult {
@@ -255,12 +256,14 @@ export default function Home() {
     }
   }, [chatMessages]);
 
-  const handleSearch = async (e: React.FormEvent) => {
+  const handleSearch = async (e: React.FormEvent, overrideTopic?: string, overrideTab?: TabId) => {
     e.preventDefault();
-    if (!topic.trim()) return;
+    const t = (overrideTopic || topic).trim();
+    if (!t) return;
 
     setLoading(true);
-    setSearchQuery(topic);
+    setSearchQuery(t);
+    setTopic(t);
     setHasSearched(true);
     setWebResults([]);
     setVideoResults([]);
@@ -275,24 +278,24 @@ export default function Home() {
     setShowMobileMenu(false);
 
     try {
-      const searchResp = await fetch(`/api/search?topic=${encodeURIComponent(topic)}&examType=${encodeURIComponent(examType)}`);
+      const searchResp = await fetch(`/api/search?topic=${encodeURIComponent(t)}&examType=${encodeURIComponent(examType)}`);
       const searchData = await searchResp.json();
       setWebResults(searchData.webResults || []);
       setVideoResults(searchData.videoResults || []);
 
-      const notesResp = await fetch(`/api/notes?topic=${encodeURIComponent(topic)}`);
+      const notesResp = await fetch(`/api/notes?topic=${encodeURIComponent(t)}`);
       const notesData = await notesResp.json();
       setNotesState({ content: notesData.notes || '', loaded: true });
 
-      const questionsResp = await fetch(`/api/questions?topic=${encodeURIComponent(topic)}`);
+      const questionsResp = await fetch(`/api/questions?topic=${encodeURIComponent(t)}`);
       const questionsData = await questionsResp.json();
       setQuestions(questionsData.questions || []);
 
-      const eduResp = await fetch(`/api/education-questions?topic=${encodeURIComponent(topic)}`);
+      const eduResp = await fetch(`/api/education-questions?topic=${encodeURIComponent(t)}`);
       const eduData = await eduResp.json();
       setEduQuestions(eduData.questions || []);
 
-      const analyzeResp = await fetch(`/api/analyze-video?topic=${encodeURIComponent(topic)}&examType=${encodeURIComponent(examType)}`);
+      const analyzeResp = await fetch(`/api/analyze-video?topic=${encodeURIComponent(t)}&examType=${encodeURIComponent(examType)}`);
       const analyzeData = await analyzeResp.json();
 
       setNotesState({
@@ -319,7 +322,7 @@ export default function Home() {
       const chatResp = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topic }),
+        body: JSON.stringify({ topic: t }),
       });
       const chatInit = await chatResp.json();
       setChatMessages([
@@ -331,7 +334,7 @@ export default function Home() {
     } catch (e) {
       console.error('Search error:', e);
       try {
-        const notesResp = await fetch(`/api/notes?topic=${encodeURIComponent(topic)}`);
+        const notesResp = await fetch(`/api/notes?topic=${encodeURIComponent(t)}`);
         const notesData = await notesResp.json();
         setNotesState({ content: notesData.notes || '', loaded: true });
       } catch (ne) {
@@ -339,7 +342,7 @@ export default function Home() {
       }
     } finally {
       setLoading(false);
-      setActiveTab('overview');
+      setActiveTab(overrideTab || 'overview');
     }
   };
 
@@ -717,13 +720,27 @@ export default function Home() {
 
           {/* Chips - Mobile horizontal scroll, Desktop centered flex-wrap */}
           <div className="flex items-center space-x-3 overflow-x-auto no-scrollbar pb-1 md:flex-wrap md:justify-center md:pb-0 md:gap-2">
-            <button className="px-5 py-2.5 rounded-full bg-gradient-to-r from-orange-600 to-amber-500 text-white text-xs font-bold shadow-lg shadow-orange-600/20 flex items-center space-x-1 shrink-0">
-              <Target className="w-3.5 h-3.5" />
-              <span>JEE</span>
-            </button>
-            {['NEET', 'Class 11', 'Class 12', 'CBSE'].map((chip) => (
-              <button key={chip} className="px-5 py-2.5 rounded-full bg-slate-900/80 border border-slate-800 text-slate-400 text-xs font-semibold shrink-0 hover:text-white transition">
-                {chip} {chip === 'Class 11' && <ChevronDown className="w-3 h-3 inline ml-0.5" />}
+            {[
+              { label: 'JEE', examType: 'JEE / NEET', icon: Target },
+              { label: 'NEET', examType: 'JEE / NEET', icon: Award },
+              { label: 'Class 11', examType: 'CBSE Class 10/12', icon: BookOpen },
+              { label: 'Class 12', examType: 'CBSE Class 10/12', icon: GraduationCap },
+              { label: 'CBSE', examType: 'CBSE Class 10/12', icon: Award },
+              { label: 'UPSC', examType: 'UPSC Civil Services', icon: Flag },
+              { label: 'GATE', examType: 'GATE / PSU', icon: Cpu },
+            ].map((chip) => (
+              <button
+                key={chip.label}
+                onClick={() => { setExamType(chip.examType); setTopic(chip.label); }}
+                className={cn(
+                  'px-5 py-2.5 rounded-full text-xs font-semibold shrink-0 transition flex items-center space-x-1',
+                  examType === chip.examType
+                    ? 'bg-gradient-to-r from-orange-600 to-amber-500 text-white shadow-lg shadow-orange-600/20'
+                    : 'bg-slate-900/80 border border-slate-800 text-slate-400 hover:text-white hover:border-orange-500/50'
+                )}
+              >
+                <chip.icon className="w-3.5 h-3.5" />
+                <span>{chip.label}</span>
               </button>
             ))}
           </div>
@@ -771,9 +788,16 @@ export default function Home() {
               <button
                 key={feat.id}
                 onClick={() => {
-                  if (feat.id === 'chat') { setHasSearched(true); setActiveTab('chat'); setSearchQuery('General Doubt'); }
-                  else if (feat.id === 'notes') { setTopic('Physics Chapter 1'); }
-                  else { setTopic('JEE Physics Important Questions'); }
+                  const t = feat.id === 'chat' ? 'General Doubt' :
+                    feat.id === 'notes' ? 'Physics Chapter 1' :
+                    feat.id === 'videos' ? 'Physics Lectures' :
+                    feat.id === 'questions' ? 'JEE Physics PYQ' :
+                    feat.id === 'practice' ? 'JEE Physics Practice Test' :
+                    feat.id === 'flashcards' ? 'Physics Flashcards' :
+                    feat.id === 'mindmaps' ? 'Physics Mind Maps' :
+                    feat.id === 'progress' ? 'Physics Progress' : 'JEE Physics';
+                  const tab = feat.id === 'chat' ? 'chat' : feat.id === 'videos' ? 'videos' : feat.id === 'notes' ? 'notes' : feat.id === 'questions' || feat.id === 'practice' || feat.id === 'flashcards' ? 'questions' : 'overview';
+                  handleSearch({ preventDefault: () => {} } as React.FormEvent, t, tab as TabId);
                 }}
                 className="col-span-1 md:col-span-2 bg-slate-900/40 border border-slate-800/60 rounded-2xl p-3 md:p-4 flex flex-col md:flex-row md:items-center md:space-x-3 md:space-y-0 text-center md:text-left space-y-2 hover:border-orange-500/30 transition active:scale-95 cursor-pointer"
               >
@@ -787,52 +811,6 @@ export default function Home() {
               </button>
             ))}
           </div>
-
-          {/* Recommended Section - Mobile: single card, Desktop: side-by-side layout with more details */}
-          <section className="space-y-4 pt-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <Star className="w-5 h-5 text-orange-500 fill-orange-500" />
-                <h3 className="text-lg font-bold text-white md:text-xl">Recommended for You</h3>
-              </div>
-              <button onClick={() => setTopic('Class 11 Maths Straight Lines')} className="text-xs font-bold text-slate-400 hover:text-white transition flex items-center space-x-1 cursor-pointer md:text-sm">
-                <span>See All</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div onClick={() => setTopic('Class 11 Maths Straight Lines')} className="bg-slate-900/40 border border-slate-800 rounded-3xl p-4 flex items-center space-x-4 cursor-pointer hover:border-orange-500/40 transition md:p-6 md:space-x-6">
-              <div className="relative w-32 aspect-video rounded-2xl overflow-hidden shrink-0 shadow-lg md:w-48 md:h-27">
-                <img
-                  src="https://img.youtube.com/vi/S-WByC-kEgs/maxresdefault.jpg"
-                  alt="Straight Lines"
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
-                  <div className="w-8 h-8 rounded-full bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center">
-                    <Play className="w-4 h-4 text-white fill-white ml-0.5" />
-                  </div>
-                </div>
-                <div className="absolute bottom-1.5 right-1.5 bg-black/80 text-[9px] font-bold px-1.5 py-0.5 rounded text-white md:text-xs">
-                  24:18
-                </div>
-              </div>
-              <div className="flex-1 space-y-1.5 md:space-y-2">
-                <h4 className="text-[13px] font-bold text-white leading-tight line-clamp-2 md:text-base md:line-clamp-3">
-                  Straight Lines – Full Chapter (Class 11 Maths)
-                </h4>
-                <div className="flex items-center space-x-1.5">
-                  <div className="w-4 h-4 rounded-full bg-red-600 flex items-center justify-center text-white">
-                    <Play className="w-2.5 h-2.5 fill-current" />
-                  </div>
-                  <p className="text-[10px] text-slate-400 font-medium md:text-sm">YouTube • Physics Wallah</p>
-                </div>
-                <div className="px-2.5 py-1 rounded-full bg-orange-600/10 border border-orange-600/20 text-[9px] font-bold text-orange-500 w-fit md:text-xs md:px-3 md:py-1.5">
-                  Chapter 10
-                </div>
-              </div>
-            </div>
-          </section>
 
           {/* Quick AI Help - Mobile: 5 cols, Desktop: horizontal row with 5 items */}
           <section className="space-y-4 pt-2 pb-8 md:pb-4">
@@ -903,7 +881,7 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 font-sans selection:bg-orange-500 selection:text-white flex flex-col">
+    <div className="min-h-screen bg-[#050914] text-slate-100 font-sans selection:bg-orange-500 selection:text-white flex flex-col">
       {/* Header */}
       <header className="border-b border-slate-800 bg-slate-900/85 backdrop-blur sticky top-0 z-50 shadow-md safe-area-inset-top">
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
