@@ -902,7 +902,7 @@ export default function Home() {
           </div>
         </header>
 
-        <main className="flex-1 px-5 py-4 space-y-6 md:px-8 md:max-w-7xl md:mx-auto md:space-y-8">
+        <main className="flex-1 px-5 py-4 space-y-6 md:px-8 md:max-w-7xl md:mx-auto md:space-y-8 pb-24 md:pb-0">
           {/* Search Bar */}
           <div className="relative group">
             <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
@@ -1147,7 +1147,7 @@ export default function Home() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 flex flex-col">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 flex flex-col pb-24 md:pb-0">
         {/* Search Header Bar */}
         <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4 animate-fade-in">
           <div className="flex items-center space-x-3 min-w-0">
@@ -1184,7 +1184,7 @@ export default function Home() {
 
         {/* Floating Pill Bottom Navigation - Mobile */}
         {isMobile && (
-          <nav className="fixed bottom-4 left-4 right-4 bg-[#131826] border border-[#1F273B] h-16 rounded-[28px] shadow-2xl z-50 flex items-center justify-around px-1">
+          <nav className="md:hidden fixed bottom-4 left-4 right-4 bg-[#131826] border border-[#1F273B] h-16 rounded-[28px] shadow-2xl z-50 flex items-center justify-around px-1">
             {MOBILE_TABS.map((item) => {
               const isActive = activeTab === item.id;
               return (
