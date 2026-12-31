@@ -1,9 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import jsPDF from 'jspdf';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+import 'katex/dist/katex.min.css';
 
 // AdSense banner component
 const AdBanner = ({ adSlot }: { adSlot: string }) => (
@@ -26,7 +29,7 @@ import {
   Home as HomeIcon, Bookmark, Settings, RotateCcw, Trash2, Edit3, Share2, Star, Target, Brain, Lightbulb,
   Image, Mic2, Volume1, VolumeX as VolumeXIcon, Bell, BellOff, Palette, Moon, Sun, Globe,
   LayoutGrid, List, Grid, ArrowLeft, ArrowRight as ArrowRightIcon, Maximize2, Minimize2,
-  Flag, GraduationCap, Cpu
+  Flag, GraduationCap, Cpu, Tv, BookMarked, Layers as LayersIcon, Sparkle, TestTube, Trophy, Flame, TrendingUp, BarChart3, Compass
 } from 'lucide-react';
 
 interface WebResult {
@@ -148,6 +151,34 @@ function getImportanceColor(imp: string) {
   }
 }
 
+// Feature components for the new Netflix-style UI
+const FeatureComponents = () => {
+  const [practiceTests, setPracticeTests] = useState<any[]>([]);
+  const [flashcards, setFlashcards] = useState<any[]>([]);
+  const [mindmapData, setMindmapData] = useState<string>('');
+  const [quickAIHelpMode, setQuickAIHelpMode] = useState<string>('teach');
+  const [quickAIHelpResult, setQuickAIHelpResult] = useState<string>('');
+  const [quickAIHelpLoading, setQuickAIHelpLoading] = useState(false);
+  const [recommendedVideos, setRecommendedVideos] = useState<VideoResult[]>([]);
+  const [currentPracticeTest, setCurrentPracticeTest] = useState<number>(0);
+  const [practiceTestAnswers, setPracticeTestAnswers] = useState<Record<string, string>>({});
+  const [practiceTestSubmitted, setPracticeTestSubmitted] = useState(false);
+  const [flashcardIndex, setFlashcardIndex] = useState(0);
+  const [showFlashcardAnswer, setShowFlashcardAnswer] = useState(false);
+  const [homeworkSolution, setHomeworkSolution] = useState('');
+  const [homeworkLoading, setHomeworkLoading] = useState(false);
+  const [homeworkError, setHomeworkError] = useState('');
+  const [homeworkImage, setHomeworkImage] = useState<string | null>(null);
+  const [homeworkSubject, setHomeworkSubject] = useState('Physics');
+  const [homeworkFileName, setHomeworkFileName] = useState('');
+
+  return (
+    <div className="space-y-8">
+      {/* This will be filled in by the parent component */}
+    </div>
+  );
+};
+
 export default function Home() {
   const [topic, setTopic] = useState('');
   const [examType, setExamType] = useState('JEE / NEET');
@@ -159,7 +190,7 @@ export default function Home() {
 
   // Homework photo solver state
   const [homeworkImage, setHomeworkImage] = useState<string | null>(null);
-  const [homeworkSubject, setHomeworkSubject] = useState('General');
+  const [homeworkSubject, setHomeworkSubject] = useState('Physics');
   const [homeworkSolution, setHomeworkSolution] = useState('');
   const [homeworkLoading, setHomeworkLoading] = useState(false);
   const [homeworkError, setHomeworkError] = useState('');
@@ -211,6 +242,28 @@ export default function Home() {
   // Expandable sections state
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
 
+  // NEW FEATURE STATES
+  const [practiceTests, setPracticeTests] = useState<any[]>([]);
+  const [currentPracticeTest, setCurrentPracticeTest] = useState<number>(0);
+  const [practiceTestAnswers, setPracticeTestAnswers] = useState<Record<string, string>>({});
+  const [practiceTestSubmitted, setPracticeTestSubmitted] = useState(false);
+  const [practiceTestScore, setPracticeTestScore] = useState<number | null>(null);
+  const [practiceTestGenerating, setPracticeTestGenerating] = useState(false);
+
+  const [flashcards, setFlashcards] = useState<any[]>([]);
+  const [flashcardIndex, setFlashcardIndex] = useState(0);
+  const [showFlashcardAnswer, setShowFlashcardAnswer] = useState(false);
+  const [flashcardsGenerating, setFlashcardsGenerating] = useState(false);
+
+  const [mindmapData, setMindmapData] = useState<string>('');
+  const [mindmapGenerating, setMindmapGenerating] = useState(false);
+
+  const [quickAIHelpMode, setQuickAIHelpMode] = useState<string>('teach');
+  const [quickAIHelpResult, setQuickAIHelpResult] = useState<string>('');
+  const [quickAIHelpLoading, setQuickAIHelpLoading] = useState(false);
+
+  const [recommendedVideos, setRecommendedVideos] = useState<VideoResult[]>([]);
+
   // Check online status
   useEffect(() => {
     const handleOnline = () => setOnline(true);
@@ -230,6 +283,14 @@ export default function Home() {
     window.addEventListener('resize', checkMobile);
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
+
+  // Fetch recommended videos when searchQuery changes
+  useEffect(() => {
+    if (searchQuery && videoResults.length > 0) {
+      // Use the first few video results as recommended
+      setRecommendedVideos(videoResults.slice(0, 5));
+    }
+  }, [searchQuery, videoResults]);
 
   const speak = (text: string) => {
     if (!voiceMode) return;
@@ -276,6 +337,18 @@ export default function Home() {
     setEduQuestions([]);
     setVideoAnalysis(null);
     setShowMobileMenu(false);
+    // Reset new feature states
+    setPracticeTests([]);
+    setFlashcards([]);
+    setMindmapData('');
+    setQuickAIHelpResult('');
+    setRecommendedVideos([]);
+    setCurrentPracticeTest(0);
+    setPracticeTestAnswers({});
+    setPracticeTestSubmitted(false);
+    setPracticeTestScore(null);
+    setFlashcardIndex(0);
+    setShowFlashcardAnswer(false);
 
     try {
       const searchResp = await fetch(`/api/search?topic=${encodeURIComponent(t)}&examType=${encodeURIComponent(examType)}`);
@@ -644,6 +717,139 @@ export default function Home() {
     setTouchStart(null);
   };
 
+  // ===== NEW FEATURE HANDLERS =====
+
+  // Generate Practice Test
+  const generatePracticeTest = async () => {
+    if (!searchQuery.trim()) return;
+    setPracticeTestGenerating(true);
+    try {
+      const resp = await fetch('/api/practice-test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic: searchQuery, examType, questionCount: 10 }),
+      });
+      const data = await resp.json();
+      if (data.questions) {
+        setPracticeTests(data.questions);
+        setCurrentPracticeTest(0);
+        setPracticeTestAnswers({});
+        setPracticeTestSubmitted(false);
+        setPracticeTestScore(null);
+      }
+    } catch (e) {
+      console.error('Practice test generation error:', e);
+    } finally {
+      setPracticeTestGenerating(false);
+    }
+  };
+
+  // Handle Practice Test Answer
+  const handlePracticeTestAnswer = (qid: string, answer: string) => {
+    setPracticeTestAnswers(prev => ({ ...prev, [qid]: answer }));
+  };
+
+  // Submit Practice Test
+  const submitPracticeTest = async () => {
+    if (!practiceTests.length) return;
+    let score = 0;
+    for (const q of practiceTests) {
+      const userAns = practiceTestAnswers[q.id];
+      if (q.type === 'mcq') {
+        if (userAns === q.correctAnswer) score += q.marks;
+      } else {
+        // For non-MCQ, we'll do a simple check - in real app could use AI grading
+        if (userAns && userAns.trim().toLowerCase() === q.answer?.trim().toLowerCase()) {
+          score += q.marks;
+        }
+      }
+    }
+    setPracticeTestScore(score);
+    setPracticeTestSubmitted(true);
+  };
+
+  // Generate Flashcards
+  const generateFlashcards = async () => {
+    if (!searchQuery.trim()) return;
+    setFlashcardsGenerating(true);
+    try {
+      const resp = await fetch('/api/flashcards', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic: searchQuery, examType, count: 20 }),
+      });
+      const data = await resp.json();
+      if (data.flashcards) {
+        setFlashcards(data.flashcards);
+        setFlashcardIndex(0);
+        setShowFlashcardAnswer(false);
+      }
+    } catch (e) {
+      console.error('Flashcards generation error:', e);
+    } finally {
+      setFlashcardsGenerating(false);
+    }
+  };
+
+  // Generate Mind Map
+  const generateMindmap = async () => {
+    if (!searchQuery.trim()) return;
+    setMindmapGenerating(true);
+    try {
+      const resp = await fetch('/api/mindmap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic: searchQuery, examType }),
+      });
+      const data = await resp.json();
+      if (data.mindmap) {
+        setMindmapData(data.mindmap);
+      }
+    } catch (e) {
+      console.error('Mind map generation error:', e);
+    } finally {
+      setMindmapGenerating(false);
+    }
+  };
+
+  // Quick AI Help
+  const handleQuickAIHelp = async (mode: string) => {
+    if (!searchQuery.trim()) return;
+    setQuickAIHelpMode(mode);
+    setQuickAIHelpLoading(true);
+    setQuickAIHelpResult('');
+    const prompts: Record<string, string> = {
+      teach: `Teach me ${searchQuery} from basics to advanced level, as if you're a top Indian coaching faculty. Use analogies, examples, and Hinglish where natural. Structure: Core Concept → Key Formulae → Worked Example → Common Mistakes → Quick Revision Points.`,
+      hint: `Give me a strategic hint (not the full answer) for solving a typical ${searchQuery} problem in ${examType}. Focus on the approach, key insight, or formula to start with.`,
+      stepwise: `Solve a typical ${examType}-level numerical problem on ${searchQuery} step by step. Show: Given → Formula → Substitution → Calculation → Final Answer with units. Add an "Exam Tip" at the end.`,
+      quiz: `Give me 5 rapid-fire MCQs on ${searchQuery} for ${examType} with increasing difficulty. For each: question, 4 options, correct answer, 1-line explanation. Format as a quiz I can take.`,
+      revision: `Give me a 5-minute quick revision sheet for ${searchQuery} targeting ${examType}. Include: Key formulae (boxed), Definitions, Must-know diagrams, Common traps, 3 high-yield PYQ patterns.`,
+    };
+    try {
+      const resp = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic: searchQuery, message: prompts[mode] }),
+      });
+      const data = await resp.json();
+      setQuickAIHelpResult(data.response || 'Could not generate response.');
+    } catch (e) {
+      console.error('Quick AI Help error:', e);
+      setQuickAIHelpResult('Error generating response. Please try again.');
+    } finally {
+      setQuickAIHelpLoading(false);
+    }
+  };
+
+  // Navigation tabs for the new bottom nav
+  const MOBILE_TABS = [
+    { id: 'home', label: 'Home', icon: HomeIcon },
+    { id: 'notes', label: 'Notes', icon: BookMarked },
+    { id: 'videos', label: 'Videos', icon: Tv },
+    { id: 'chat', label: 'AI Tutor', icon: Bot },
+    { id: 'more', label: 'More', icon: LayoutGrid },
+  ];
+
   if (!hasSearched) {
     return (
       <div className="min-h-screen bg-[#050914] text-slate-100 font-sans selection:bg-orange-500 selection:text-white flex flex-col pb-24 md:pb-0">
@@ -745,13 +951,14 @@ export default function Home() {
             ))}
           </div>
 
-          {/* Hero Banner - Mobile: tall with side image, Desktop: wider, shorter, centered content */}
-          <div className="relative overflow-hidden rounded-[32px] bg-[#1E293B] border border-slate-800 shadow-2xl h-[200px] md:h-[160px] md:rounded-3xl">
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0F172A] via-[#0F172A]/60 to-transparent z-10"></div>
+          {/* Hero Banner - Netflix Style */}
+          <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-[#050914] border border-slate-800/50 shadow-2xl h-[220px] md:h-[180px] md:rounded-3xl">
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0F172A]/90 via-[#0F172A]/60 to-transparent z-10"></div>
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-orange-500/10 via-transparent to-transparent"></div>
             <img
               src="https://img.freepik.com/premium-photo/cool-anime-boy-with-white-hair-red-eyes-wearing-black-suit_1029473-51820.jpg"
               alt="AI Study Companion"
-              className="absolute right-0 top-0 h-full w-[60%] object-cover object-center opacity-80 md:w-[50%] md:opacity-60"
+              className="absolute right-0 top-0 h-full w-[60%] object-cover object-center opacity-70 md:w-[50%] md:opacity-50"
             />
             <div className="relative z-20 h-full flex flex-col justify-center p-7 space-y-3 md:p-8 md:max-w-[60%]">
               <h2 className="text-2xl font-extrabold text-white leading-tight md:text-3xl">
@@ -773,89 +980,195 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Features Grid - Mobile: 4 cols, Desktop: 8 cols with larger cards */}
-          <div className="grid grid-cols-4 gap-3 md:grid-cols-8 md:gap-4">
-            {[
-              { id: 'notes', label: 'AI Notes', sub: 'Chapter Summary', icon: BookOpen, color: 'text-orange-500', bg: 'bg-orange-500/10' },
-              { id: 'videos', label: 'Videos', sub: 'Watch Lectures', icon: Play, color: 'text-blue-500', bg: 'bg-blue-500/10' },
-              { id: 'questions', label: 'PYQs', sub: 'Previous Year Qs', icon: FileText, color: 'text-purple-500', bg: 'bg-purple-500/10' },
-              { id: 'practice', label: 'Practice Tests', sub: 'Take Tests', icon: CheckCircle, color: 'text-emerald-500', bg: 'bg-emerald-500/10' },
-              { id: 'flashcards', label: 'Flashcards', sub: 'Revise Smartly', icon: RotateCcw, color: 'text-pink-500', bg: 'bg-pink-500/10' },
-              { id: 'chat', label: 'AI Tutor', sub: 'Ask Anything', icon: Bot, color: 'text-indigo-500', bg: 'bg-indigo-500/10' },
-              { id: 'mindmaps', label: 'Mind Maps', sub: 'Visual Learning', icon: Share2, color: 'text-teal-500', bg: 'bg-teal-500/10' },
-              { id: 'progress', label: 'Progress', sub: 'Track Your Growth', icon: Award, color: 'text-amber-500', bg: 'bg-amber-500/10' },
-            ].map((feat) => (
-              <button
-                key={feat.id}
-                onClick={() => {
-                  const t = feat.id === 'chat' ? 'General Doubt' :
-                    feat.id === 'notes' ? 'Physics Chapter 1' :
-                    feat.id === 'videos' ? 'Physics Lectures' :
-                    feat.id === 'questions' ? 'JEE Physics PYQ' :
-                    feat.id === 'practice' ? 'JEE Physics Practice Test' :
-                    feat.id === 'flashcards' ? 'Physics Flashcards' :
-                    feat.id === 'mindmaps' ? 'Physics Mind Maps' :
-                    feat.id === 'progress' ? 'Physics Progress' : 'JEE Physics';
-                  const tab = feat.id === 'chat' ? 'chat' : feat.id === 'videos' ? 'videos' : feat.id === 'notes' ? 'notes' : feat.id === 'questions' || feat.id === 'practice' || feat.id === 'flashcards' ? 'questions' : 'overview';
-                  handleSearch({ preventDefault: () => {} } as React.FormEvent, t, tab as TabId);
-                }}
-                className="col-span-1 md:col-span-2 bg-slate-900/40 border border-slate-800/60 rounded-2xl p-3 md:p-4 flex flex-col md:flex-row md:items-center md:space-x-3 md:space-y-0 text-center md:text-left space-y-2 hover:border-orange-500/30 transition active:scale-95 cursor-pointer"
-              >
-                <div className={cn('w-10 h-10 md:w-12 md:h-12 rounded-xl flex items-center justify-center mb-1 md:mb-0 md:shrink-0', feat.bg)}>
-                  <feat.icon className={cn('w-5 h-5 md:w-6 md:h-6', feat.color)} />
+          {/* Continue Watching / Recommended Section */}
+          {(recommendedVideos.length > 0 || videoResults.length > 0) && (
+            <section className="space-y-4 pt-2">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  <Play className="w-5 h-5 text-orange-500 fill-orange-500" />
+                  <h3 className="text-lg font-bold text-white md:text-xl">Continue Watching</h3>
                 </div>
-                <div className="space-y-0.5">
-                  <p className="text-[11px] md:text-sm font-bold text-white leading-tight">{feat.label}</p>
-                  <p className="text-[8px] md:text-xs text-slate-500 font-medium whitespace-nowrap">{feat.sub}</p>
-                </div>
-              </button>
-            ))}
-          </div>
-
-          {/* Quick AI Help - Mobile: 5 cols, Desktop: horizontal row with 5 items */}
-          <section className="space-y-4 pt-2 pb-8 md:pb-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-2">
-                <Zap className="w-5 h-5 text-orange-500 fill-orange-500" />
-                <h3 className="text-lg font-bold text-white md:text-xl">Quick AI Help</h3>
               </div>
-              <button onClick={() => { setHasSearched(true); setActiveTab('chat'); }} className="text-xs font-bold text-slate-400 hover:text-white transition flex items-center space-x-1 cursor-pointer md:text-sm">
-                <span>View All</span>
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="text-[11px] text-slate-500 font-medium md:text-sm">Choose a mode:</p>
+              <div className="overflow-x-auto no-scrollbar pb-4 -mx-5 px-5 md:mx-0 md:px-0" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
+                <div className="flex gap-4 min-w-max md:grid md:grid-cols-2 md:lg:grid-cols-3 md:min-w-0">
+                  {((recommendedVideos.length > 0 ? recommendedVideos : videoResults).slice(0, 6)).map((vid, idx) => (
+                    <div
+                      key={vid.id}
+                      className="flex-shrink-0 w-[160px] md:w-full group cursor-pointer"
+                    >
+                      <div className="relative aspect-video bg-slate-800 rounded-xl overflow-hidden">
+                        <img src={vid.thumbnail} alt={vid.title} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" />
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                          <div className="w-10 h-10 rounded-full bg-orange-500 flex items-center justify-center text-white shadow-lg">
+                            <Play className="w-4 h-4 fill-white ml-0.5" />
+                          </div>
+                        </div>
+                        <span className="absolute bottom-2 right-2 bg-black/80 text-xs px-2 py-0.5 rounded text-white font-medium">{formatDuration(vid.duration)}</span>
+                      </div>
+                      <div className="mt-2 space-y-1">
+                        <p className="text-sm font-semibold text-white line-clamp-2">{vid.title}</p>
+                        <p className="text-xs text-slate-400 line-clamp-1">{vid.channelTitle}</p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
 
-            <div className="grid grid-cols-5 gap-2 md:grid-cols-5 md:gap-4">
-              {[
-                { label: 'Teach Me', icon: BookOpen },
-                { label: 'Give Hint', icon: Lightbulb },
-                { label: 'Solve Stepwise', icon: FileText },
-                { label: 'Quiz Me', icon: Brain },
-                { label: 'Quick Revision', icon: RotateCcw },
-              ].map((mode) => (
-                <button key={mode.label} onClick={() => { setHasSearched(true); setActiveTab('chat'); setChatMessages([{ role: 'user', content: `Please ${mode.label.toLowerCase()} for my exam prep.` }]); }} className="flex flex-col items-center space-y-2 group active:scale-95 transition cursor-pointer">
-                  <div className="w-full aspect-square rounded-2xl bg-slate-900/60 border border-slate-800 flex items-center justify-center text-orange-500 group-hover:border-orange-500/50 transition shadow-inner md:w-20 md:h-20">
-                    <mode.icon className="w-6 h-6 md:w-7 md:h-7" />
-                  </div>
-                  <span className="text-[9px] font-bold text-slate-400 text-center leading-tight group-hover:text-white transition md:text-xs">
-                    {mode.label}
-                  </span>
-                </button>
-              ))}
+          {/* Features Grid - Netflix Style Rows */}
+          <section className="space-y-10 pt-2">
+            {/* Row 1: Core Study Features */}
+            <div>
+              <h3 className="text-lg font-bold text-white mb-4 md:text-xl flex items-center space-x-2">
+                <Sparkle className="w-5 h-5 text-orange-500" />
+                <span>Core Study Tools</span>
+              </h3>
+              <div className="overflow-x-auto no-scrollbar pb-4 -mx-5 px-5 md:mx-0 md:px-0 md:grid md:grid-cols-4 md:gap-4">
+                <div className="flex gap-4 min-w-max md:flex-col md:min-w-0">
+                  {[
+                    { id: 'notes', label: 'AI Notes', sub: 'Chapter Summary', icon: BookOpen, color: 'text-orange-500', bg: 'bg-orange-500/10', gradient: 'from-orange-600 to-amber-500' },
+                    { id: 'questions', label: 'Practice Tests', sub: 'Timed Mock Tests', icon: Trophy, color: 'text-emerald-500', bg: 'bg-emerald-500/10', gradient: 'from-emerald-600 to-teal-500' },
+                    { id: 'flashcards', label: 'Flashcards', sub: 'Spaced Repetition', icon: RotateCcw, color: 'text-pink-500', bg: 'bg-pink-500/10', gradient: 'from-pink-600 to-rose-500' },
+                    { id: 'mindmaps', label: 'Mind Maps', sub: 'Visual Learning', icon: Share2, color: 'text-teal-500', bg: 'bg-teal-500/10', gradient: 'from-teal-600 to-cyan-500' },
+                  ].map((feat) => (
+                    <button
+                      key={feat.id}
+                      onClick={() => {
+                        const t = feat.id === 'notes' ? 'Physics Chapter 1' :
+                          feat.id === 'questions' ? 'JEE Physics Practice Test' :
+                          feat.id === 'flashcards' ? 'Physics Flashcards' :
+                          feat.id === 'mindmaps' ? 'Physics Mind Maps' : 'JEE Physics';
+                        const tab = feat.id === 'notes' ? 'notes' : 'questions';
+                        handleSearch({ preventDefault: () => {} } as React.FormEvent, t, tab as TabId);
+                      }}
+                      className="flex-shrink-0 w-[140px] md:w-full group bg-slate-900/40 border border-slate-800/60 rounded-2xl p-4 flex flex-col space-y-3 hover:border-orange-500/30 transition active:scale-95 cursor-pointer"
+                    >
+                      <div className={cn('w-12 h-12 rounded-xl flex items-center justify-center', feat.bg)}>
+                        <feat.icon className={cn('w-6 h-6', feat.color)} />
+                      </div>
+                      <div className="space-y-1 text-left">
+                        <p className="text-sm font-bold text-white leading-tight group-hover:text-orange-400 transition">{feat.label}</p>
+                        <p className="text-xs text-slate-500 font-medium">{feat.sub}</p>
+                      </div>
+                      <div className="absolute bottom-3 right-3 w-6 h-6 rounded-full bg-gradient-to-br opacity-0 group-hover:opacity-100 transition flex items-center justify-center" style={{ background: feat.gradient }}>
+                        <ArrowRight className="w-3.5 h-3.5 text-white" />
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Row 2: AI-Powered Features */}
+            <div>
+              <h3 className="text-lg font-bold text-white mb-4 md:text-xl flex items-center space-x-2">
+                <Bot className="w-5 h-5 text-indigo-500" />
+                <span>AI-Powered Learning</span>
+              </h3>
+              <div className="overflow-x-auto no-scrollbar pb-4 -mx-5 px-5 md:mx-0 md:px-0 md:grid md:grid-cols-4 md:gap-4">
+                <div className="flex gap-4 min-w-max md:flex-col md:min-w-0">
+                  {[
+                    { id: 'chat', label: 'AI Tutor', sub: 'Ask Anything', icon: Bot, color: 'text-indigo-500', bg: 'bg-indigo-500/10', gradient: 'from-indigo-600 to-purple-500' },
+                    { id: 'homework', label: 'Homework Solver', sub: 'Photo to Solution', icon: Camera, color: 'text-blue-500', bg: 'bg-blue-500/10', gradient: 'from-blue-600 to-indigo-500' },
+                    { id: 'quickhelp', label: 'Quick AI Help', sub: '5 Smart Modes', icon: Zap, color: 'text-orange-500', bg: 'bg-orange-500/10', gradient: 'from-orange-600 to-amber-500' },
+                    { id: 'progress', label: 'Progress Tracker', sub: 'Analytics & Growth', icon: TrendingUp, color: 'text-amber-500', bg: 'bg-amber-500/10', gradient: 'from-amber-600 to-orange-500' },
+                  ].map((feat) => (
+                    <button
+                      key={feat.id}
+                      onClick={() => {
+                        if (feat.id === 'quickhelp') {
+                          setHasSearched(true);
+                          setActiveTab('questions');
+                        } else {
+                          const t = feat.id === 'chat' ? 'General Doubt' :
+                            feat.id === 'homework' ? 'Physics Homework' :
+                            feat.id === 'progress' ? 'Physics Progress' : 'JEE Physics';
+                          const tab = feat.id === 'chat' ? 'chat' : feat.id === 'homework' ? 'homework' : 'overview';
+                          handleSearch({ preventDefault: () => {} } as React.FormEvent, t, tab as TabId);
+                        }
+                      }}
+                      className="flex-shrink-0 w-[140px] md:w-full group bg-slate-900/40 border border-slate-800/60 rounded-2xl p-4 flex flex-col space-y-3 hover:border-orange-500/30 transition active:scale-95 cursor-pointer"
+                    >
+                      <div className={cn('w-12 h-12 rounded-xl flex items-center justify-center', feat.bg)}>
+                        <feat.icon className={cn('w-6 h-6', feat.color)} />
+                      </div>
+                      <div className="space-y-1 text-left">
+                        <p className="text-sm font-bold text-white leading-tight group-hover:text-orange-400 transition">{feat.label}</p>
+                        <p className="text-xs text-slate-500 font-medium">{feat.sub}</p>
+                      </div>
+                      <div className="absolute bottom-3 right-3 w-6 h-6 rounded-full bg-gradient-to-br opacity-0 group-hover:opacity-100 transition flex items-center justify-center" style={{ background: feat.gradient }}>
+                        <ArrowRight className="w-3.5 h-3.5 text-white" />
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Row 3: Video Intelligence */}
+            <div>
+              <h3 className="text-lg font-bold text-white mb-4 md:text-xl flex items-center space-x-2">
+                <Tv className="w-5 h-5 text-blue-500" />
+                <span>Video Intelligence</span>
+              </h3>
+              <div className="overflow-x-auto no-scrollbar pb-4 -mx-5 px-5 md:mx-0 md:px-0 md:grid md:grid-cols-4 md:gap-4">
+                <div className="flex gap-4 min-w-max md:flex-col md:min-w-0">
+                  {[
+                    { id: 'videos', label: 'Analyzed Lectures', sub: 'In-Page Player', icon: Play, color: 'text-blue-500', bg: 'bg-blue-500/10', gradient: 'from-blue-600 to-indigo-500' },
+                    { id: 'videoqa', label: 'Video Q&A', sub: 'Ask About Video', icon: HelpCircle, color: 'text-purple-500', bg: 'bg-purple-500/10', gradient: 'from-purple-600 to-pink-500' },
+                    { id: 'videonotes', label: 'Video Notes', sub: 'Auto-Generated', icon: FileText, color: 'text-emerald-500', bg: 'bg-emerald-500/10', gradient: 'from-emerald-600 to-teal-500' },
+                    { id: 'videoqns', label: 'Video PYQs', sub: 'From Transcript', icon: TestTube, color: 'text-orange-500', bg: 'bg-orange-500/10', gradient: 'from-orange-600 to-amber-500' },
+                  ].map((feat) => (
+                    <button
+                      key={feat.id}
+                      onClick={() => {
+                        const t = feat.id === 'videos' ? 'Physics Lectures' :
+                          feat.id === 'videoqa' ? 'Video Q&A Physics' :
+                          feat.id === 'videonotes' ? 'Physics Video Notes' :
+                          'JEE Physics Video PYQs';
+                        const tab = feat.id === 'videos' ? 'videos' : 'notes';
+                        handleSearch({ preventDefault: () => {} } as React.FormEvent, t, tab as TabId);
+                      }}
+                      className="flex-shrink-0 w-[140px] md:w-full group bg-slate-900/40 border border-slate-800/60 rounded-2xl p-4 flex flex-col space-y-3 hover:border-orange-500/30 transition active:scale-95 cursor-pointer"
+                    >
+                      <div className={cn('w-12 h-12 rounded-xl flex items-center justify-center', feat.bg)}>
+                        <feat.icon className={cn('w-6 h-6', feat.color)} />
+                      </div>
+                      <div className="space-y-1 text-left">
+                        <p className="text-sm font-bold text-white leading-tight group-hover:text-orange-400 transition">{feat.label}</p>
+                        <p className="text-xs text-slate-500 font-medium">{feat.sub}</p>
+                      </div>
+                      <div className="absolute bottom-3 right-3 w-6 h-6 rounded-full bg-gradient-to-br opacity-0 group-hover:opacity-100 transition flex items-center justify-center" style={{ background: feat.gradient }}>
+                        <ArrowRight className="w-3.5 h-3.5 text-white" />
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </section>
+
+          {/* CTA Section */}
+          <div className="relative rounded-3xl bg-gradient-to-r from-orange-600/20 via-amber-500/10 to-orange-600/20 border border-orange-500/30 p-6 md:p-8 text-center overflow-hidden">
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-orange-500/20 via-transparent to-transparent"></div>
+            <div className="relative z-10 space-y-3">
+              <h3 className="text-xl font-bold text-white md:text-2xl">Ready to Ace Your Exams?</h3>
+              <p className="text-slate-300 text-sm md:text-base max-w-2xl mx-auto">
+                Join thousands of Indian students using Akshsam AI for JEE, NEET, CBSE, UPSC &amp; GATE preparation.
+                AI-powered notes, video analysis, practice tests, and personal tutoring — all in one app.
+              </p>
+              <button onClick={() => { setTopic('JEE Physics'); }} className="mx-auto bg-orange-600 hover:bg-orange-500 text-white text-sm font-bold py-3 px-8 rounded-full flex items-center space-x-2 transition shadow-lg shadow-orange-600/30 md:text-base">
+                <span>Start Studying Now</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
         </main>
 
-        {/* Bottom Navigation - Mobile only */}
-        <nav className="md:hidden fixed bottom-6 left-5 right-5 bg-slate-900/90 backdrop-blur-xl border border-slate-800 h-18 rounded-[28px] shadow-2xl z-50 flex items-center justify-around px-2">
-          {[
-            { id: 'home', label: 'Home', icon: HomeIcon },
-            { id: 'notes', label: 'Notes', icon: FileText },
-            { id: 'videos', label: 'Videos', icon: Play },
-            { id: 'chat', label: 'AI Tutor', icon: Bot },
-            { id: 'more', label: 'More', icon: LayoutGrid },
-          ].map((item) => {
+        {/* Bottom Navigation - Netflix Style 5-tab */}
+        <nav className="md:hidden fixed bottom-4 left-4 right-4 bg-slate-900/95 backdrop-blur-xl border border-slate-800 h-16 rounded-[28px] shadow-2xl z-50 flex items-center justify-around px-1">
+          {MOBILE_TABS.map((item) => {
             const isActive = activeTab === item.id;
             return (
               <button
@@ -865,12 +1178,19 @@ export default function Home() {
                   setActiveTab(item.id as TabId);
                 }}
                 className={cn(
-                  'flex items-center space-x-2 py-2.5 px-4 rounded-2xl transition-all duration-300 active:scale-90 cursor-pointer',
-                  isActive ? 'bg-orange-600/20 text-orange-500 border border-orange-500/20' : 'text-slate-500'
+                  'relative flex flex-col items-center space-y-1 py-2 px-3 rounded-2xl transition-all duration-300 active:scale-90 cursor-pointer min-w-[60px]',
+                  isActive
+                    ? 'bg-gradient-to-t from-orange-600/30 to-orange-600/10 text-orange-500 border border-orange-500/30'
+                    : 'text-slate-500 hover:text-slate-300'
                 )}
               >
-                <item.icon className={cn('w-5 h-5', isActive ? 'text-orange-500' : '')} />
-                {isActive && <span className="text-xs font-bold">{item.label}</span>}
+                <div className="relative">
+                  <item.icon className={cn('w-5 h-5 md:w-6 md:h-6', isActive ? 'text-orange-500' : '')} />
+                  {isActive && (
+                    <span className="absolute -top-1 -right-1 w-2 h-2 bg-orange-500 rounded-full" />
+                  )}
+                </div>
+                <span className="text-[10px] font-bold leading-none">{item.label}</span>
               </button>
             );
           })}
@@ -945,21 +1265,22 @@ export default function Home() {
         {/* Mobile Bottom Navigation */}
         {isMobile && (
           <div className="fixed bottom-0 left-0 right-0 bg-slate-900/95 backdrop-blur border-t border-slate-800 z-50 safe-area-inset-bottom animate-slide-in-up" role="tablist">
-            <div className="grid grid-cols-3 gap-1 px-2 py-1.5 max-w-xl mx-auto">
-              {TABS.map((tab, idx) => {
+            <div className="grid grid-cols-5 gap-0 px-2 py-1.5 max-w-5xl mx-auto">
+              {MOBILE_TABS.map((tab) => {
                 const Icon = tab.icon;
                 const isActive = activeTab === tab.id;
-                // Group: Overview+Videos, Notes+Questions, Homework+Chat
-                const groupIdx = Math.floor(idx / 2);
                 return (
                   <button
-                    key={tab.id} onClick={() => setActiveTab(tab.id)} role="tab" aria-selected={isActive}
+                    key={tab.id} onClick={() => setActiveTab(tab.id as TabId)} role="tab" aria-selected={isActive}
                     className={cn('relative flex flex-col items-center gap-1 px-2 py-2 rounded-xl transition', isActive
                       ? 'bg-orange-500/20 text-orange-400'
                       : 'text-slate-400 active:text-slate-300')}
                   >
-                    <Icon className={cn('w-5 h-5', isActive && 'text-orange-400')} aria-hidden="true" />
-                    <span className="text-[10px] font-medium">{tab.short}</span>
+                    <div className="relative">
+                      <Icon className={cn('w-5 h-5', isActive && 'text-orange-400')} aria-hidden="true" />
+                      {isActive && <span className="absolute -top-1 -right-1 w-2 h-2 bg-orange-500 rounded-full" />}
+                    </div>
+                    <span className="text-[10px] font-medium">{tab.label}</span>
                     {isActive && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-orange-500 rounded-full" />}
                   </button>
                 );
@@ -969,7 +1290,7 @@ export default function Home() {
         )}
 
         {/* Tab Contents */}
-        <div className={cn('flex-1 pt-4 animate-fade-in', isMobile && 'pb-24')}>
+        <div className={cn('flex-1 pt-4 animate-fade-in', isMobile && 'pb-28')}>
           {/* OVERVIEW TAB */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
@@ -1131,7 +1452,11 @@ export default function Home() {
                   {topicQA.loading ? (
                     <div className="flex items-center space-x-2 text-xs text-slate-400"><Loader2 className="w-3 h-3 animate-spin" /><span>Thinking…</span></div>
                   ) : (
-                    <div className="prose prose-invert prose-sm max-w-none text-slate-300 whitespace-pre-line text-xs leading-relaxed">{topicQA.answer}</div>
+                    <div className="prose prose-invert prose-sm max-w-none text-slate-300 whitespace-pre-line text-xs leading-relaxed">
+                      <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+                        {topicQA.answer}
+                      </ReactMarkdown>
+                    </div>
                   )}
                 </div>
               )}
@@ -1139,7 +1464,9 @@ export default function Home() {
               <div className="p-4 sm:p-6">
                 {notes.loaded ? (
                   <div className="prose prose-invert max-w-none text-slate-300 space-y-4 text-sm leading-relaxed whitespace-pre-line">
-                    {notes.content}
+                    <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+                      {notes.content}
+                    </ReactMarkdown>
                   </div>
                 ) : (
                   <div className="text-slate-500 italic p-8 text-center">
@@ -1158,155 +1485,589 @@ export default function Home() {
             </div>
           )}
 
-          {/* QUESTIONS TAB */}
+          {/* QUESTIONS TAB - Now includes Practice Tests, Flashcards, Mind Maps, Quick AI Help */}
           {activeTab === 'questions' && (
-            <div className="space-y-4 max-w-3xl mx-auto">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                <h4 className="text-md font-semibold text-white">🎯 Most Expected Exam Questions (PYQ Based)</h4>
-                <button onClick={handleRegenerateQuestions} disabled={regenerating} className="bg-orange-500/10 text-orange-300 hover:bg-orange-500/20 border border-orange-500/30 px-4 py-2 rounded-lg text-xs font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1">
-                  {regenerating ? <RefreshCw className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-                  Generate More PYQs
-                </button>
-              </div>
-
-              {questions.length > 0 ? (
-                questions.map((q) => {
-                  const ev = evals[q.id];
-                  const selected = selectedOptions[q.id];
-                  const userAns = userAnswers[q.id];
-                  const isExpanded = expandedSections[`q-${q.id}`];
-
-                  return (
-                    <div key={q.id} className="bg-slate-900 border border-slate-800 p-4 sm:p-6 rounded-xl space-y-4 animate-fade-in-up">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs px-2.5 py-1 rounded-full bg-orange-500/20 text-orange-300 font-semibold">
-                          Weightage: {q.marks} Marks ({q.importance} Importance)
-                        </span>
-                        {q.source && (
-                          <span className="text-xs px-2.5 py-1 rounded-full bg-blue-900/30 text-blue-300 font-semibold border border-blue-500/20">
-                            Source: {q.source}
-                          </span>
-                        )}
-                        <span className={cn('text-xs px-2.5 py-1 rounded-full font-semibold border', getTypeBadgeColor(q.type))}>
-                          {q.type}
-                        </span>
-                      </div>
-                      <h5 className="font-semibold text-white text-base">{q.question}</h5>
-
-                      {/* MCQ */}
-                      {q.type === 'mcq' && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
-                          {q.options?.map((opt, i) => {
-                            const isSelected = selected === opt;
-                            return (
-                              <div key={i} onClick={() => handleSelectOption(q.id, opt)} className={cn('cursor-pointer px-3 py-3 rounded-lg text-sm transition border', isSelected
-                                ? 'bg-orange-500/20 border-orange-400 text-white'
-                                : 'bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-orange-500/50 hover:text-orange-300')}>
-                                {opt}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-
-                      {/* Non-MCQ */}
-                      {q.type !== 'mcq' && (
-                        <div className="pt-2">
-                          <textarea
-                            value={userAns || ''}
-                            onChange={e => setUserAnswers(prev => ({ ...prev, [q.id]: e.target.value }))}
-                            placeholder={q.type === 'numerical' ? 'e.g. 0.45 A' : 'Write your answer here...'}
-                            rows={q.type === 'long-answer' || q.type === 'descriptive' ? 4 : 2}
-                            className="w-full min-h-[80px] bg-slate-800/60 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-orange-500 transition"
-                          />
-                          <p className="text-[10px] text-slate-500 mt-1">
-                            {q.type === 'numerical'
-                              ? 'Include units (e.g. 0.45 A). You will self-assess against the reference answer.'
-                              : 'Type your answer, then submit — the reference answer will be revealed so you can compare.'}
-                          </p>
-                        </div>
-                      )}
-
+            <div className="space-y-6 max-w-4xl mx-auto">
+              {/* Quick AI Help Section - Netflix Style Row */}
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <Zap className="w-5 h-5 text-orange-500 fill-orange-500" />
+                    <h3 className="text-lg font-bold text-white md:text-xl">Quick AI Help</h3>
+                  </div>
+                </div>
+                <p className="text-xs text-slate-500 font-medium">Choose your learning mode:</p>
+                <div className="overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-5 md:gap-4">
+                  <div className="flex gap-3 min-w-max md:flex-col md:min-w-0">
+                    {[
+                      { mode: 'teach', label: 'Teach Me', icon: BookOpen, desc: 'Full concept from basics' },
+                      { mode: 'hint', label: 'Give Hint', icon: Lightbulb, desc: 'Strategic starting point' },
+                      { mode: 'stepwise', label: 'Solve Stepwise', icon: FileText, desc: 'Numerical walkthrough' },
+                      { mode: 'quiz', label: 'Quiz Me', icon: Brain, desc: '5 rapid-fire MCQs' },
+                      { mode: 'revision', label: 'Quick Revision', icon: RotateCcw, desc: '5-min cheat sheet' },
+                    ].map((m) => (
                       <button
-                        onClick={() => handleSubmitAnswer(q.id)}
-                        disabled={q.type === 'mcq' ? !selected : !userAns}
-                        className="bg-orange-500/20 text-orange-300 hover:bg-orange-500/30 px-3 py-2 rounded-lg border border-orange-500/30 text-xs font-medium mt-2 inline-block disabled:opacity-40 disabled:cursor-not-allowed transition w-full sm:w-auto"
+                        key={m.mode}
+                        onClick={() => handleQuickAIHelp(m.mode)}
+                        className="flex-shrink-0 w-[130px] md:w-full group bg-slate-900/40 border border-slate-800/60 rounded-2xl p-4 flex flex-col space-y-3 hover:border-orange-500/30 transition active:scale-95 cursor-pointer"
                       >
-                        {ev?.evaluated ? 'Re-check Answer' : 'Submit Answer'}
-                      </button>
-
-                      {/* Answer/Explanation */}
-                      {ev?.evaluated && (
-                        <div className={cn('bg-slate-950 p-4 rounded-lg border mt-3 text-xs space-y-2', ev.isCorrect ? 'border-emerald-500/40' : 'border-amber-500/40')}>
-                          <div className="flex flex-wrap items-center gap-2">
-                            {ev.isCorrect !== undefined ? (
-                              <span className={cn('font-semibold', ev.isCorrect ? 'text-emerald-400' : 'text-red-400')}>
-                                {ev.isCorrect ? '✓ Correct!' : '✗ Not correct'}
-                              </span>
-                            ) : (
-                              <span className="font-semibold text-amber-400">Submitted — reference revealed</span>
-                            )}
-                            {ev.userAnswer !== undefined && (
-                              <span className="text-slate-400">Your answer: {ev.userAnswer}</span>
-                            )}
-                            {ev.selectedOption && ev.type === 'mcq' && (
-                              <span className="text-slate-400">Your answer: {ev.selectedOption}</span>
-                            )}
+                        <div className="w-10 h-10 rounded-xl bg-orange-500/20 flex items-center justify-center text-orange-500 group-hover:bg-orange-500/30 transition">
+                          <m.icon className="w-5 h-5" />
+                        </div>
+                        <div className="space-y-1 text-left">
+                          <p className="text-sm font-bold text-white leading-tight group-hover:text-orange-400 transition">{m.label}</p>
+                          <p className="text-xs text-slate-500 font-medium">{m.desc}</p>
+                        </div>
+                        {quickAIHelpMode === m.mode && quickAIHelpResult && (
+                          <div className="absolute inset-0 bg-slate-950/95 rounded-2xl p-4 z-10 border border-orange-500/30">
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="text-xs font-bold text-orange-400">{m.label} Mode</span>
+                              <button onClick={() => setQuickAIHelpResult('')} className="text-slate-500 hover:text-white"><X className="w-4 h-4" /></button>
+                            </div>
+                            <div className="prose prose-invert prose-sm max-w-none text-slate-300 text-xs leading-relaxed max-h-60 overflow-y-auto">
+                              <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+                                {quickAIHelpResult}
+                              </ReactMarkdown>
+                            </div>
                           </div>
-                          {ev.referenceAnswer && (
-                            <div className="text-slate-300">
-                              <span className="text-blue-400 font-semibold text-xs block">Reference answer:</span>
-                              <span className="text-slate-200">{ev.referenceAnswer}</span>
-                            </div>
-                          )}
-                          {!ev.isCorrect && ev.correctAnswer && ev.type === 'mcq' && (
-                            <div className="text-slate-300">
-                              <span className="text-emerald-400 font-semibold text-xs block">Correct option:</span>
-                              {ev.correctAnswer}
-                            </div>
-                          )}
-                          {ev.explanation && <p className="text-slate-400 leading-relaxed">{ev.explanation}</p>}
-                        </div>
-                      )}
-
-                      {!ev?.evaluated && (
-                        <p className="text-slate-500 text-xs">
-                          {q.type === 'mcq'
-                            ? selected ? `Picked: ${selected} — submit your answer to get feedback.` : 'Pick an option, then submit your answer.'
-                            : userAns ? `Draft answer entered — submit to reveal the reference answer.` : 'Type your answer above, then submit.'}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })
-              ) : (
-                <div className="text-center text-slate-500 py-12"><p>No questions generated yet.</p></div>
-              )}
-
-              {/* Education-site questions */}
-              {eduQuestions.length > 0 && (
-                <div className="mt-10">
-                  <h4 className="text-md font-semibold text-white mb-4 flex items-center space-x-2">
-                    <ExternalLink className="w-4 h-4" /> <span>Browsed Education Questions</span>
-                    <span className="ml-auto text-xs text-slate-400 font-normal">NCERT / Vedantu / Byju's / Toppr</span>
-                  </h4>
-                  <div className="space-y-3">
-                    {eduQuestions.map((q, idx) => (
-                      <div key={idx} className="bg-slate-800/50 border border-slate-700/60 p-5 rounded-xl">
-                        <h5 className="font-semibold text-white text-sm mb-2">{q.question}</h5>
-                        <div className="bg-slate-900 p-3 rounded-lg text-sm text-slate-200 border border-slate-700/40">
-                          <span className="text-blue-400 font-semibold text-xs">Solution:</span>{' '}
-                          {q.answer || 'Solution not available on the source page.'}
-                        </div>
-                        <div className="flex items-center space-x-2 mt-3 text-xs text-slate-400">
-                          <span className="text-slate-500">Source: {q.source}</span>
-                          <a href={q.url} target="_blank" rel="noreferrer" className="text-xs text-orange-400 hover:text-orange-300 underline">Open source page</a>
-                        </div>
-                      </div>
+                        )}
+                      </button>
                     ))}
                   </div>
                 </div>
-              )}
+                {quickAIHelpLoading && (
+                  <div className="flex items-center justify-center py-4">
+                    <Loader2 className="w-6 h-6 animate-spin text-orange-500" />
+                    <span className="ml-2 text-sm text-slate-400">AI is thinking...</span>
+                  </div>
+                )}
+                {quickAIHelpResult && quickAIHelpMode && !quickAIHelpLoading && (
+                  <div className="bg-slate-900 border border-orange-500/30 rounded-2xl p-4 space-y-3 animate-fade-in">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-bold text-orange-400">{quickAIHelpMode === 'teach' ? 'Teach Me' : quickAIHelpMode === 'hint' ? 'Strategic Hint' : quickAIHelpMode === 'stepwise' ? 'Stepwise Solution' : quickAIHelpMode === 'quiz' ? 'Quiz Me' : 'Quick Revision'}</span>
+                      <button onClick={() => setQuickAIHelpResult('')} className="text-slate-500 hover:text-white"><X className="w-4 h-4" /></button>
+                    </div>
+                    <div className="prose prose-invert prose-sm max-w-none text-slate-300 text-sm leading-relaxed">
+                      <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+                        {quickAIHelpResult}
+                      </ReactMarkdown>
+                    </div>
+                  </div>
+                )}
+              </section>
+
+              {/* Ad Banner */}
+              <AdBanner adSlot="4567890123" />
+
+              {/* Practice Tests */}
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <Trophy className="w-5 h-5 text-emerald-500 fill-emerald-500" />
+                    <h3 className="text-lg font-bold text-white md:text-xl">Practice Tests</h3>
+                  </div>
+                  <button onClick={generatePracticeTest} disabled={practiceTestGenerating} className="bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/30 px-4 py-2 rounded-lg text-xs font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1">
+                    {practiceTestGenerating ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                    {practiceTests.length ? 'Generate New Test' : 'Generate Practice Test'}
+                  </button>
+                </div>
+
+                {practiceTests.length > 0 ? (
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+                    {/* Test Header */}
+                    <div className="p-4 border-b border-slate-800 bg-slate-950/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-400">
+                          <Trophy className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h4 className="font-semibold text-white">Timed Practice Test</h4>
+                          <p className="text-xs text-slate-400">{practiceTests.length} Questions • {practiceTests.reduce((sum, q) => sum + q.marks, 0)} Marks Total</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center space-x-2 text-sm">
+                        <span className="text-slate-400">Question</span>
+                        <span className="font-bold text-white">{currentPracticeTest + 1}</span>
+                        <span className="text-slate-500">/</span>
+                        <span className="font-bold text-white">{practiceTests.length}</span>
+                        {practiceTestScore !== null && (
+                          <span className="ml-4 px-3 py-1 bg-emerald-500/20 text-emerald-300 rounded-full text-xs font-bold">
+                            Score: {practiceTestScore}/{practiceTests.reduce((sum, q) => sum + q.marks, 0)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Question Display */}
+                    <div className="p-4 sm:p-6">
+                      {(() => {
+                        const q = practiceTests[currentPracticeTest];
+                        const userAns = practiceTestAnswers[q.id];
+                        const isSubmitted = practiceTestSubmitted;
+
+                        return (
+                          <div className="space-y-4 animate-fade-in">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">
+                                {q.marks} Marks ({q.importance} Importance)
+                              </span>
+                              <span className={cn('text-xs px-2.5 py-1 rounded-full font-semibold border', getTypeBadgeColor(q.type))}>
+                                {q.type}
+                              </span>
+                            </div>
+                            <h5 className="font-semibold text-white text-base">{q.question}</h5>
+
+                            {q.type === 'mcq' && (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+                                {q.options?.map((opt: string, i: number) => {
+                                  const isSelected = userAns === opt;
+                                  const isCorrect = isSubmitted && opt === q.correctAnswer;
+                                  const isWrong = isSubmitted && isSelected && opt !== q.correctAnswer;
+                                  return (
+                                    <div
+                                      key={i}
+                                      onClick={() => !isSubmitted && handlePracticeTestAnswer(q.id, opt)}
+                                      className={cn('cursor-pointer px-3 py-3 rounded-lg text-sm transition border', isSubmitted
+                                        ? (isCorrect ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300' : isWrong ? 'bg-red-500/20 border-red-400 text-red-300' : 'bg-slate-800/60 border-slate-700/60 text-slate-300')
+                                        : (isSelected ? 'bg-orange-500/20 border-orange-400 text-white' : 'bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-orange-500/50 hover:text-orange-300'))}
+                                    >
+                                      {opt}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+
+                            {q.type !== 'mcq' && (
+                              <div className="pt-2">
+                                <textarea
+                                  value={userAns || ''}
+                                  onChange={e => !isSubmitted && handlePracticeTestAnswer(q.id, e.target.value)}
+                                  placeholder={q.type === 'numerical' ? 'e.g. 0.45 A' : 'Write your answer here...'}
+                                  rows={q.type === 'long-answer' || q.type === 'descriptive' ? 4 : 2}
+                                  disabled={isSubmitted}
+                                  className="w-full min-h-[80px] bg-slate-800/60 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-orange-500 transition disabled:opacity-50"
+                                />
+                                <p className="text-[10px] text-slate-500 mt-1">
+                                  {q.type === 'numerical'
+                                    ? 'Include units (e.g. 0.45 A).'
+                                    : 'Type your answer, then submit.'}
+                                </p>
+                              </div>
+                            )}
+
+                            {!isSubmitted && (
+                              <button
+                                onClick={currentPracticeTest === practiceTests.length - 1 ? submitPracticeTest : () => setCurrentPracticeTest(i => i + 1)}
+                                disabled={q.type === 'mcq' ? !userAns : !userAns}
+                                className="bg-orange-500/20 text-orange-300 hover:bg-orange-500/30 px-4 py-2 rounded-lg border border-orange-500/30 text-sm font-medium transition disabled:opacity-40 disabled:cursor-not-allowed w-full sm:w-auto"
+                              >
+                                {currentPracticeTest === practiceTests.length - 1 ? 'Submit Test' : 'Next Question'}
+                              </button>
+                            )}
+
+                            {isSubmitted && (
+                              <div className={cn('bg-slate-950 p-4 rounded-lg border mt-3 text-xs space-y-2', userAns === q.correctAnswer || (q.type !== 'mcq' && userAns?.trim().toLowerCase() === q.answer?.trim().toLowerCase()) ? 'border-emerald-500/40' : 'border-amber-500/40')}>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {(q.type === 'mcq' && userAns === q.correctAnswer) || (q.type !== 'mcq' && userAns?.trim().toLowerCase() === q.answer?.trim().toLowerCase()) ? (
+                                    <span className="font-semibold text-emerald-400">✓ Correct! +{q.marks} marks</span>
+                                  ) : (
+                                    <span className="font-semibold text-red-400">✗ Not correct</span>
+                                  )}
+                                  {userAns && (
+                                    <span className="text-slate-400">Your answer: {userAns}</span>
+                                  )}
+                                </div>
+                                {q.type === 'mcq' && q.correctAnswer && (
+                                  <div className="text-slate-300">
+                                    <span className="text-emerald-400 font-semibold text-xs block">Correct option:</span>
+                                    {q.correctAnswer}
+                                  </div>
+                                )}
+                                {q.type !== 'mcq' && q.answer && (
+                                  <div className="text-slate-300">
+                                    <span className="text-blue-400 font-semibold text-xs block">Reference answer:</span>
+                                    <div className="prose prose-invert prose-sm max-w-none mt-1">
+                                      <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+                                        {q.answer}
+                                      </ReactMarkdown>
+                                    </div>
+                                  </div>
+                                )}
+                                {q.explanation && (
+                                  <div className="prose prose-invert prose-sm max-w-none mt-2 text-slate-400">
+                                    <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+                                      {q.explanation}
+                                    </ReactMarkdown>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
+                    </div>
+
+                    {/* Navigation */}
+                    <div className="p-4 border-t border-slate-800 bg-slate-950/50 flex items-center justify-between">
+                      <button
+                        onClick={() => setCurrentPracticeTest(i => Math.max(0, i - 1))}
+                        disabled={currentPracticeTest === 0}
+                        className="text-slate-400 hover:text-white disabled:opacity-30 text-sm font-medium flex items-center space-x-1"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                        <span>Previous</span>
+                      </button>
+                      <div className="flex items-center space-x-1">
+                        {practiceTests.map((_, i) => (
+                          <button
+                            key={i}
+                            onClick={() => { setCurrentPracticeTest(i); setShowFlashcardAnswer(false); }}
+                            className={cn('w-2 h-2 rounded-full transition', i === currentPracticeTest
+                              ? 'bg-orange-500 w-6'
+                              : 'bg-slate-600 hover:bg-slate-400')}
+                          />
+                        ))}
+                      </div>
+                      <button
+                        onClick={() => setCurrentPracticeTest(i => Math.min(practiceTests.length - 1, i + 1))}
+                        disabled={currentPracticeTest >= practiceTests.length - 1}
+                        className="text-slate-400 hover:text-white disabled:opacity-30 text-sm font-medium flex items-center space-x-1"
+                      >
+                        <span>Next</span>
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-slate-900/40 border border-slate-800/60 rounded-2xl p-8 text-center">
+                    <Trophy className="w-12 h-12 text-slate-600 mx-auto mb-3" />
+                    <p className="text-slate-400 mb-4">No practice test generated yet.</p>
+                    <button onClick={generatePracticeTest} disabled={practiceTestGenerating} className="bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/30 px-6 py-2.5 rounded-lg text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2 mx-auto">
+                      {practiceTestGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trophy className="w-4 h-4" />}
+                      <span>Generate Practice Test</span>
+                    </button>
+                  </div>
+                )}
+              </section>
+
+              {/* Flashcards */}
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <RotateCcw className="w-5 h-5 text-pink-500 fill-pink-500" />
+                    <h3 className="text-lg font-bold text-white md:text-xl">Flashcards</h3>
+                  </div>
+                  <button onClick={generateFlashcards} disabled={flashcardsGenerating} className="bg-pink-500/20 text-pink-300 hover:bg-pink-500/30 border border-pink-500/30 px-4 py-2 rounded-lg text-xs font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1">
+                    {flashcardsGenerating ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                    {flashcards.length ? 'New Deck' : 'Generate Flashcards'}
+                  </button>
+                </div>
+
+                {flashcards.length > 0 ? (
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+                    <div className="p-4 border-b border-slate-800 bg-slate-950/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-10 h-10 rounded-xl bg-pink-500/20 flex items-center justify-center text-pink-400">
+                          <RotateCcw className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h4 className="font-semibold text-white">Spaced Repetition Deck</h4>
+                          <p className="text-xs text-slate-400">{flashcards.length} Cards • Tap to flip</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center space-x-2 text-sm">
+                        <span className="text-slate-400">Card</span>
+                        <span className="font-bold text-white">{flashcardIndex + 1}</span>
+                        <span className="text-slate-500">/</span>
+                        <span className="font-bold text-white">{flashcards.length}</span>
+                      </div>
+                    </div>
+
+                    <div className="p-4 sm:p-8 flex items-center justify-center min-h-[300px]">
+                      <div
+                        className={cn('relative w-full max-w-md perspective-1000 cursor-pointer', showFlashcardAnswer && 'rotate-y-180')}
+                        onClick={() => setShowFlashcardAnswer(!showFlashcardAnswer)}
+                        style={{ transformStyle: 'preserve-3d', transition: 'transform 0.6s' }}
+                      >
+                        {/* Front */}
+                        <div className="absolute w-full h-full backface-hidden bg-slate-800/60 border border-slate-700 rounded-2xl p-6 flex items-center justify-center">
+                          <div className="text-center">
+                            <div className="w-12 h-12 rounded-xl bg-pink-500/20 flex items-center justify-center mx-auto mb-4">
+                              <RotateCcw className="w-6 h-6 text-pink-400" />
+                            </div>
+                            <p className="text-lg font-semibold text-white leading-relaxed">{flashcards[flashcardIndex].question}</p>
+                            <p className="text-xs text-slate-500 mt-4">Tap to reveal answer</p>
+                          </div>
+                        </div>
+
+                        {/* Back */}
+                        <div className="absolute w-full h-full backface-hidden bg-slate-800/60 border border-slate-700 rounded-2xl p-6 flex items-center justify-center rotate-y-180">
+                          <div className="text-center">
+                            <div className="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center mx-auto mb-4">
+                              <CheckCircle className="w-6 h-6 text-emerald-400" />
+                            </div>
+                            <div className="prose prose-invert prose-sm max-w-none text-slate-300 text-sm leading-relaxed">
+                              <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+                                {flashcards[flashcardIndex].answer}
+                              </ReactMarkdown>
+                            </div>
+                            <p className="text-xs text-slate-500 mt-4">Tap to go back</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="p-4 border-t border-slate-800 bg-slate-950/50 flex items-center justify-between">
+                      <button
+                        onClick={() => { setFlashcardIndex(i => Math.max(0, i - 1)); setShowFlashcardAnswer(false); }}
+                        disabled={flashcardIndex === 0}
+                        className="text-slate-400 hover:text-white disabled:opacity-30 text-sm font-medium flex items-center space-x-1"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                        <span>Previous</span>
+                      </button>
+                      <div className="flex items-center space-x-1">
+                        {flashcards.map((_, i) => (
+                          <button
+                            key={i}
+                            onClick={() => { setFlashcardIndex(i); setShowFlashcardAnswer(false); }}
+                            className={cn('w-2 h-2 rounded-full transition', i === flashcardIndex
+                              ? 'bg-pink-500 w-6'
+                              : 'bg-slate-600 hover:bg-slate-400')}
+                          />
+                        ))}
+                      </div>
+                      <button
+                        onClick={() => { setFlashcardIndex(i => Math.min(flashcards.length - 1, i + 1)); setShowFlashcardAnswer(false); }}
+                        disabled={flashcardIndex >= flashcards.length - 1}
+                        className="text-slate-400 hover:text-white disabled:opacity-30 text-sm font-medium flex items-center space-x-1"
+                      >
+                        <span>Next</span>
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-slate-900/40 border border-slate-800/60 rounded-2xl p-8 text-center">
+                    <RotateCcw className="w-12 h-12 text-slate-600 mx-auto mb-3" />
+                    <p className="text-slate-400 mb-4">No flashcards generated yet.</p>
+                    <button onClick={generateFlashcards} disabled={flashcardsGenerating} className="bg-pink-500/20 text-pink-300 hover:bg-pink-500/30 border border-pink-500/30 px-6 py-2.5 rounded-lg text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2 mx-auto">
+                      {flashcardsGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
+                      <span>Generate Flashcards</span>
+                    </button>
+                  </div>
+                )}
+              </section>
+
+              {/* Mind Maps */}
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <Share2 className="w-5 h-5 text-teal-500 fill-teal-500" />
+                    <h3 className="text-lg font-bold text-white md:text-xl">Mind Maps</h3>
+                  </div>
+                  <button onClick={generateMindmap} disabled={mindmapGenerating} className="bg-teal-500/20 text-teal-300 hover:bg-teal-500/30 border border-teal-500/30 px-4 py-2 rounded-lg text-xs font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1">
+                    {mindmapGenerating ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                    {mindmapData ? 'Regenerate' : 'Generate Mind Map'}
+                  </button>
+                </div>
+
+                {mindmapData ? (
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+                    <div className="p-4 border-b border-slate-800 bg-slate-950/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-10 h-10 rounded-xl bg-teal-500/20 flex items-center justify-center text-teal-400">
+                          <Share2 className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h4 className="font-semibold text-white">Visual Mind Map</h4>
+                          <p className="text-xs text-slate-400">Hierarchical concept visualization</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="p-4 sm:p-6">
+                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 overflow-x-auto font-mono text-sm text-slate-300 leading-relaxed whitespace-pre-line max-h-[400px]">
+                        {mindmapData}
+                      </div>
+                      <p className="text-xs text-slate-500 mt-3 text-center">Mind map generated from video transcript analysis + Indian exam patterns</p>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-slate-900/40 border border-slate-800/60 rounded-2xl p-8 text-center">
+                    <Share2 className="w-12 h-12 text-slate-600 mx-auto mb-3" />
+                    <p className="text-slate-400 mb-4">No mind map generated yet.</p>
+                    <button onClick={generateMindmap} disabled={mindmapGenerating} className="bg-teal-500/20 text-teal-300 hover:bg-teal-500/30 border border-teal-500/30 px-6 py-2.5 rounded-lg text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2 mx-auto">
+                      {mindmapGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Share2 className="w-4 h-4" />}
+                      <span>Generate Mind Map</span>
+                    </button>
+                  </div>
+                )}
+              </section>
+
+              {/* Regular PYQ Questions (existing) */}
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h4 className="text-md font-semibold text-white">🎯 Most Expected Exam Questions (PYQ Based)</h4>
+                  <button onClick={handleRegenerateQuestions} disabled={regenerating} className="bg-orange-500/10 text-orange-300 hover:bg-orange-500/20 border border-orange-500/30 px-4 py-2 rounded-lg text-xs font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1">
+                    {regenerating ? <RefreshCw className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                    Generate More PYQs
+                  </button>
+                </div>
+
+                {questions.length > 0 ? (
+                  questions.map((q) => {
+                    const ev = evals[q.id];
+                    const selected = selectedOptions[q.id];
+                    const userAns = userAnswers[q.id];
+                    const isExpanded = expandedSections[`q-${q.id}`];
+
+                    return (
+                      <div key={q.id} className="bg-slate-900 border border-slate-800 p-4 sm:p-6 rounded-xl space-y-4 animate-fade-in-up">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs px-2.5 py-1 rounded-full bg-orange-500/20 text-orange-300 font-semibold">
+                            Weightage: {q.marks} Marks ({q.importance} Importance)
+                          </span>
+                          {q.source && (
+                            <span className="text-xs px-2.5 py-1 rounded-full bg-blue-900/30 text-blue-300 font-semibold border border-blue-500/20">
+                              Source: {q.source}
+                            </span>
+                          )}
+                          <span className={cn('text-xs px-2.5 py-1 rounded-full font-semibold border', getTypeBadgeColor(q.type))}>
+                            {q.type}
+                          </span>
+                        </div>
+                        <h5 className="font-semibold text-white text-base">{q.question}</h5>
+
+                        {/* MCQ */}
+                        {q.type === 'mcq' && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+                            {q.options?.map((opt, i) => {
+                              const isSelected = selected === opt;
+                              return (
+                                <div key={i} onClick={() => handleSelectOption(q.id, opt)} className={cn('cursor-pointer px-3 py-3 rounded-lg text-sm transition border', isSelected
+                                  ? 'bg-orange-500/20 border-orange-400 text-white'
+                                  : 'bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-orange-500/50 hover:text-orange-300')}>
+                                  {opt}
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+
+                        {/* Non-MCQ */}
+                        {q.type !== 'mcq' && (
+                          <div className="pt-2">
+                            <textarea
+                              value={userAns || ''}
+                              onChange={e => setUserAnswers(prev => ({ ...prev, [q.id]: e.target.value }))}
+                              placeholder={q.type === 'numerical' ? 'e.g. 0.45 A' : 'Write your answer here...'}
+                              rows={q.type === 'long-answer' || q.type === 'descriptive' ? 4 : 2}
+                              className="w-full min-h-[80px] bg-slate-800/60 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-orange-500 transition"
+                            />
+                            <p className="text-[10px] text-slate-500 mt-1">
+                              {q.type === 'numerical'
+                                ? 'Include units (e.g. 0.45 A). You will self-assess against the reference answer.'
+                                : 'Type your answer, then submit — the reference answer will be revealed so you can compare.'}
+                            </p>
+                          </div>
+                        )}
+
+                        <button
+                          onClick={() => handleSubmitAnswer(q.id)}
+                          disabled={q.type === 'mcq' ? !selected : !userAns}
+                          className="bg-orange-500/20 text-orange-300 hover:bg-orange-500/30 px-3 py-2 rounded-lg border border-orange-500/30 text-xs font-medium mt-2 inline-block disabled:opacity-40 disabled:cursor-not-allowed transition w-full sm:w-auto"
+                        >
+                          {ev?.evaluated ? 'Re-check Answer' : 'Submit Answer'}
+                        </button>
+
+                        {/* Answer/Explanation */}
+                        {ev?.evaluated && (
+                          <div className={cn('bg-slate-950 p-4 rounded-lg border mt-3 text-xs space-y-2', ev.isCorrect ? 'border-emerald-500/40' : 'border-amber-500/40')}>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {ev.isCorrect !== undefined ? (
+                                <span className={cn('font-semibold', ev.isCorrect ? 'text-emerald-400' : 'text-red-400')}>
+                                  {ev.isCorrect ? '✓ Correct!' : '✗ Not correct'}
+                                </span>
+                              ) : (
+                                <span className="font-semibold text-amber-400">Submitted — reference revealed</span>
+                              )}
+                              {ev.userAnswer !== undefined && (
+                                <span className="text-slate-400">Your answer: {ev.userAnswer}</span>
+                              )}
+                              {ev.selectedOption && ev.type === 'mcq' && (
+                                <span className="text-slate-400">Your answer: {ev.selectedOption}</span>
+                              )}
+                            </div>
+                            {ev.referenceAnswer && (
+                              <div className="text-slate-300">
+                                <span className="text-blue-400 font-semibold text-xs block">Reference answer:</span>
+                                <div className="prose prose-invert prose-sm max-w-none mt-1">
+                                  <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+                                    {ev.referenceAnswer}
+                                  </ReactMarkdown>
+                                </div>
+                              </div>
+                            )}
+                            {!ev.isCorrect && ev.correctAnswer && ev.type === 'mcq' && (
+                              <div className="text-slate-300">
+                                <span className="text-emerald-400 font-semibold text-xs block">Correct option:</span>
+                                {ev.correctAnswer}
+                              </div>
+                            )}
+                            {ev.explanation && (
+                              <div className="prose prose-invert prose-sm max-w-none mt-2 text-slate-400">
+                                <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+                                  {ev.explanation}
+                                </ReactMarkdown>
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {!ev?.evaluated && (
+                          <p className="text-slate-500 text-xs">
+                            {q.type === 'mcq'
+                              ? selected ? `Picked: ${selected} — submit your answer to get feedback.` : 'Pick an option, then submit your answer.'
+                              : userAns ? `Draft answer entered — submit to reveal the reference answer.` : 'Type your answer above, then submit.'}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="text-center text-slate-500 py-12"><p>No questions generated yet.</p></div>
+                )}
+
+                {/* Education-site questions */}
+                {eduQuestions.length > 0 && (
+                  <div className="mt-10">
+                    <h4 className="text-md font-semibold text-white mb-4 flex items-center space-x-2">
+                      <ExternalLink className="w-4 h-4" /> <span>Browsed Education Questions</span>
+                      <span className="ml-auto text-xs text-slate-400 font-normal">NCERT / Vedantu / Byju's / Toppr</span>
+                    </h4>
+                    <div className="space-y-3">
+                      {eduQuestions.map((q, idx) => (
+                        <div key={idx} className="bg-slate-800/50 border border-slate-700/60 p-5 rounded-xl">
+                          <h5 className="font-semibold text-white text-sm mb-2">{q.question}</h5>
+                          <div className="bg-slate-900 p-3 rounded-lg text-sm text-slate-200 border border-slate-700/40">
+                            <span className="text-blue-400 font-semibold text-xs block">Solution:</span>
+                            <div className="prose prose-invert prose-sm max-w-none mt-1">
+                              <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+                                {q.answer || 'Solution not available on the source page.'}
+                              </ReactMarkdown>
+                            </div>
+                          </div>
+                          <div className="flex items-center space-x-2 mt-3 text-xs text-slate-400">
+                            <span className="text-slate-500">Source: {q.source}</span>
+                            <a href={q.url} target="_blank" rel="noreferrer" className="text-xs text-orange-400 hover:text-orange-300 underline">Open source page</a>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </section>
             </div>
           )}
 
@@ -1348,7 +2109,11 @@ export default function Home() {
 
                 <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 min-h-[200px] max-h-[420px] overflow-y-auto">
                   {homeworkSolution ? (
-                    <div className="prose prose-invert prose-sm max-w-none"><ReactMarkdown remarkPlugins={[remarkGfm]}>{homeworkSolution}</ReactMarkdown></div>
+                    <div className="prose prose-invert prose-sm max-w-none">
+                      <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+                        {homeworkSolution}
+                      </ReactMarkdown>
+                    </div>
                   ) : (
                     <div className="flex flex-col items-center justify-center h-full text-center text-slate-500 space-y-2">
                       <Upload className="w-10 h-10 opacity-50" /><p className="text-xs">Your step-by-step solution will appear here.</p>
@@ -1382,7 +2147,11 @@ export default function Home() {
                     </div>
                     <div className={cn('max-w-[75%] p-4 rounded-2xl text-sm', msg.role === 'user'
                       ? 'bg-orange-500 text-white rounded-tr-none' : 'bg-slate-800/90 border border-slate-700 text-slate-200 rounded-tl-none')}>
-                      {msg.content}
+                      <div className="prose prose-invert prose-sm max-w-none">
+                        <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+                          {msg.content}
+                        </ReactMarkdown>
+                      </div>
                     </div>
                   </div>
                 ))}
