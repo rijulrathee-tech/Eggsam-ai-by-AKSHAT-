@@ -29,7 +29,8 @@ import {
   Home as HomeIcon, Bookmark, Settings, RotateCcw, Trash2, Edit3, Share2, Star, Target, Brain, Lightbulb,
   Image, Mic2, Volume1, VolumeX as VolumeXIcon, Bell, BellOff, Palette, Moon, Sun, Globe,
   LayoutGrid, List, Grid, ArrowLeft, ArrowRight as ArrowRightIcon, Maximize2, Minimize2,
-  Flag, GraduationCap, Cpu, Tv, BookMarked, Layers as LayersIcon, Sparkle, TestTube, Trophy, Flame, TrendingUp, BarChart3, Compass
+  Flag, GraduationCap, Cpu, Tv, BookMarked, Layers as LayersIcon, Sparkle, TestTube, Trophy, Flame, TrendingUp, BarChart3, Compass,
+  SlidersHorizontal, Calculator, Calendar
 } from 'lucide-react';
 
 interface WebResult {
@@ -841,23 +842,23 @@ export default function Home() {
     }
   };
 
-  // Navigation tabs for the new bottom nav
+  // Navigation tabs for the new bottom nav - maps to actual TabId values
   const MOBILE_TABS = [
-    { id: 'home', label: 'Home', icon: HomeIcon },
+    { id: 'overview', label: 'Home', icon: HomeIcon },
     { id: 'notes', label: 'Notes', icon: BookMarked },
     { id: 'videos', label: 'Videos', icon: Tv },
     { id: 'chat', label: 'AI Tutor', icon: Bot },
-    { id: 'more', label: 'More', icon: LayoutGrid },
+    { id: 'questions', label: 'More', icon: LayoutGrid },
   ];
 
   if (!hasSearched) {
     return (
-      <div className="min-h-screen bg-[#050914] text-slate-100 font-sans selection:bg-orange-500 selection:text-white flex flex-col pb-24 md:pb-0">
+      <div className="min-h-screen bg-[#0B0E17] text-slate-100 font-sans selection:bg-[#FF9500] selection:text-white flex flex-col md:pb-0">
         {/* Top Header - Mobile */}
         <header className="md:hidden px-5 pt-6 pb-2 flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-tr from-orange-600 to-amber-500 flex items-center justify-center shadow-lg shadow-orange-500/20">
-              <Sparkles className="w-6 h-6 text-white" />
+            <div className="w-10 h-10 rounded-xl bg-[#FF9500] flex items-center justify-center shadow-lg shadow-[#FF9500]/30">
+              <Sparkles className="w-5 h-5 text-white" />
             </div>
             <div>
               <h1 className="text-xl font-bold text-white tracking-tight leading-tight">
@@ -867,20 +868,20 @@ export default function Home() {
             </div>
           </div>
           <div className="flex items-center space-x-3">
-            <button className="w-10 h-10 rounded-full bg-slate-900/80 border border-slate-800 flex items-center justify-center text-slate-300">
+            <button className="w-10 h-10 rounded-full bg-[#131826] border border-[#1F273B] flex items-center justify-center text-slate-300">
               <Moon className="w-5 h-5" />
             </button>
             <div className="relative">
-              <button className="w-10 h-10 rounded-full bg-slate-900/80 border border-slate-800 flex items-center justify-center text-slate-300">
+              <button className="w-10 h-10 rounded-full bg-[#131826] border border-[#1F273B] flex items-center justify-center text-slate-300">
                 <Bell className="w-5 h-5" />
               </button>
-              <span className="absolute top-2 right-2.5 w-2.5 h-2.5 bg-red-500 border-2 border-[#050914] rounded-full"></span>
+              <span className="absolute top-2 right-2.5 w-2.5 h-2.5 bg-red-500 border-2 border-[#0B0E17] rounded-full"></span>
             </div>
           </div>
         </header>
 
         {/* Desktop Header - shown on md and up */}
-        <header className="hidden md:flex md:items-center md:justify-between md:px-8 md:py-4 md:bg-[#050914] md:border-b md:border-slate-900">
+        <header className="hidden md:flex md:items-center md:justify-between md:px-8 md:py-4 md:bg-[#0B0E17] md:border-b md:border-[#1F273B]">
           <div className="flex items-center space-x-3 cursor-pointer" onClick={() => { setHasSearched(false); setTopic(''); }}>
             <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-orange-500 to-amber-400 flex items-center justify-center shadow-lg shadow-orange-500/20">
               <Sparkles className="w-6 h-6 text-white" />
@@ -913,13 +914,13 @@ export default function Home() {
                 value={topic}
                 onChange={e => setTopic(e.target.value)}
                 placeholder="Search anything... (e.g. Class 11 Math Ch 10)"
-                className="w-full pl-12 pr-12 py-4 bg-[#0F172A]/60 border border-slate-800 rounded-2xl text-white placeholder-slate-500 focus:outline-none focus:border-orange-500/50 focus:ring-1 focus:ring-orange-500/20 shadow-inner text-[15px]"
+                className="w-full pl-12 pr-12 py-4 bg-[#131826] border border-[#1F273B] rounded-2xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF9500]/50 focus:ring-1 focus:ring-[#FF9500]/20 shadow-inner text-[15px]"
                 required
               />
             </form>
             <div className="absolute inset-y-0 right-4 flex items-center">
               <button className="text-slate-400">
-                <Settings className="w-5 h-5 rotate-90" />
+                <SlidersHorizontal className="w-5 h-5" />
               </button>
             </div>
           </div>
@@ -927,22 +928,20 @@ export default function Home() {
           {/* Chips - Mobile horizontal scroll, Desktop centered flex-wrap */}
           <div className="flex items-center space-x-3 overflow-x-auto no-scrollbar pb-1 md:flex-wrap md:justify-center md:pb-0 md:gap-2">
             {[
-              { label: 'JEE', examType: 'JEE / NEET', icon: Target },
+              { label: 'JEE', examType: 'JEE / NEET', icon: GraduationCap, isActive: examType === 'JEE / NEET' },
               { label: 'NEET', examType: 'JEE / NEET', icon: Award },
               { label: 'Class 11', examType: 'CBSE Class 10/12', icon: BookOpen },
               { label: 'Class 12', examType: 'CBSE Class 10/12', icon: GraduationCap },
               { label: 'CBSE', examType: 'CBSE Class 10/12', icon: Award },
-              { label: 'UPSC', examType: 'UPSC Civil Services', icon: Flag },
-              { label: 'GATE', examType: 'GATE / PSU', icon: Cpu },
             ].map((chip) => (
               <button
                 key={chip.label}
                 onClick={() => { setExamType(chip.examType); setTopic(chip.label); }}
                 className={cn(
                   'px-5 py-2.5 rounded-full text-xs font-semibold shrink-0 transition flex items-center space-x-1',
-                  examType === chip.examType
-                    ? 'bg-gradient-to-r from-orange-600 to-amber-500 text-white shadow-lg shadow-orange-600/20'
-                    : 'bg-slate-900/80 border border-slate-800 text-slate-400 hover:text-white hover:border-orange-500/50'
+                  chip.isActive
+                    ? 'bg-[#FF9500] text-white shadow-lg shadow-[#FF9500]/30'
+                    : 'bg-[#131826] border border-[#1F273B] text-slate-400 hover:text-white hover:border-[#FF9500]/50'
                 )}
               >
                 <chip.icon className="w-3.5 h-3.5" />
@@ -951,10 +950,10 @@ export default function Home() {
             ))}
           </div>
 
-          {/* Hero Banner - Netflix Style */}
-          <div className="relative overflow-hidden rounded-[32px] bg-gradient-to-br from-[#0F172A] via-[#1E293B] to-[#050914] border border-slate-800/50 shadow-2xl h-[220px] md:h-[180px] md:rounded-3xl">
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0F172A]/90 via-[#0F172A]/60 to-transparent z-10"></div>
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-orange-500/10 via-transparent to-transparent"></div>
+          {/* Hero Carousel Banner */}
+          <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-[#1A1F3A] via-[#0F1A3D] to-[#0B0E17] border border-[#1F273B] shadow-2xl h-[220px] md:h-[180px] md:rounded-[32px]">
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0B0E17]/90 via-[#0B0E17]/60 to-transparent z-10"></div>
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-[#FF9500]/10 via-transparent to-transparent"></div>
             <img
               src="https://img.freepik.com/premium-photo/cool-anime-boy-with-white-hair-red-eyes-wearing-black-suit_1029473-51820.jpg"
               alt="AI Study Companion"
@@ -962,212 +961,133 @@ export default function Home() {
             />
             <div className="relative z-20 h-full flex flex-col justify-center p-7 space-y-3 md:p-8 md:max-w-[60%]">
               <h2 className="text-2xl font-extrabold text-white leading-tight md:text-3xl">
-                Your <span className="text-orange-500">AI Study</span><br />Companion
+                Your <span className="text-[#FF9500]">AI</span> Study<br />Companion
               </h2>
               <p className="text-[11px] text-slate-400 font-medium tracking-wide uppercase md:text-xs">
                 Learn • Practice • Revise • Excel
               </p>
-              <button onClick={() => { setTopic('JEE Physics'); }} className="w-fit bg-orange-600 hover:bg-orange-500 text-white text-[13px] font-bold py-2.5 px-6 rounded-full flex items-center space-x-2 transition shadow-lg shadow-orange-600/20 md:text-sm">
+              <button onClick={() => { setTopic('JEE Physics'); }} className="w-fit bg-[#FF9500] hover:bg-[#FF9500]/90 text-white text-[13px] font-bold py-2.5 px-6 rounded-full flex items-center space-x-2 transition shadow-lg shadow-[#FF9500]/30 md:text-sm">
                 <span>Explore Features</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
             {/* Carousel dots */}
             <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex space-x-1.5 md:hidden">
-              <div className="w-5 h-1.5 rounded-full bg-orange-600"></div>
+              <div className="w-5 h-1.5 rounded-full bg-[#FF9500]"></div>
               <div className="w-1.5 h-1.5 rounded-full bg-slate-600"></div>
               <div className="w-1.5 h-1.5 rounded-full bg-slate-600"></div>
             </div>
           </div>
 
-          {/* Continue Watching / Recommended Section */}
+          {/* 4x2 Feature Grid */}
+          <section className="space-y-4 pt-2">
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
+              {[
+                { id: 'notes', label: 'AI Notes', icon: BookOpen, iconBg: 'bg-[#FF9500]/20', iconColor: 'text-[#FF9500]' },
+                { id: 'questions', label: 'Practice Tests', icon: Trophy, iconBg: 'bg-emerald-500/20', iconColor: 'text-emerald-500' },
+                { id: 'flashcards', label: 'Flashcards', icon: RotateCcw, iconBg: 'bg-pink-500/20', iconColor: 'text-pink-500' },
+                { id: 'mindmaps', label: 'Mind Maps', icon: Share2, iconBg: 'bg-teal-500/20', iconColor: 'text-teal-500' },
+                { id: 'chat', label: 'AI Tutor', icon: Bot, iconBg: 'bg-indigo-500/20', iconColor: 'text-indigo-500' },
+                { id: 'homework', label: 'Homework Solver', icon: Camera, iconBg: 'bg-blue-500/20', iconColor: 'text-blue-500' },
+                { id: 'videos', label: 'Video Analysis', icon: Play, iconBg: 'bg-purple-500/20', iconColor: 'text-purple-500' },
+                { id: 'quickhelp', label: 'Quick AI Help', icon: Zap, iconBg: 'bg-amber-500/20', iconColor: 'text-amber-500' },
+              ].map((feat) => (
+                <button
+                  key={feat.id}
+                  onClick={() => {
+                    const t = feat.id === 'notes' ? 'Physics Chapter 1' :
+                      feat.id === 'questions' ? 'JEE Physics Practice Test' :
+                      feat.id === 'flashcards' ? 'Physics Flashcards' :
+                      feat.id === 'mindmaps' ? 'Physics Mind Maps' :
+                      feat.id === 'chat' ? 'General Doubt' :
+                      feat.id === 'homework' ? 'Physics Homework' :
+                      feat.id === 'videos' ? 'Physics Lectures' :
+                      'JEE Physics';
+                    const tab = feat.id === 'notes' ? 'notes' :
+                      feat.id === 'questions' ? 'questions' :
+                      feat.id === 'chat' ? 'chat' :
+                      feat.id === 'homework' ? 'homework' :
+                      feat.id === 'videos' ? 'videos' : 'overview';
+                    handleSearch({ preventDefault: () => {} } as React.FormEvent, t, tab as TabId);
+                  }}
+                  className="group bg-[#131826] border border-[#1F273B] rounded-[20px] p-4 flex flex-col items-center space-y-3 hover:border-[#FF9500]/30 transition active:scale-95 cursor-pointer"
+                >
+                  <div className={cn('w-12 h-12 rounded-xl flex items-center justify-center', feat.iconBg)}>
+                    <feat.icon className={cn('w-6 h-6', feat.iconColor)} />
+                  </div>
+                  <p className="text-sm font-bold text-white leading-tight group-hover:text-[#FF9500] transition text-center">{feat.label}</p>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Recommended for You */}
           {(recommendedVideos.length > 0 || videoResults.length > 0) && (
-            <section className="space-y-4 pt-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2">
-                  <Play className="w-5 h-5 text-orange-500 fill-orange-500" />
-                  <h3 className="text-lg font-bold text-white md:text-xl">Continue Watching</h3>
-                </div>
+            <section className="space-y-4 pt-4">
+              <div className="flex items-center space-x-2">
+                <Star className="w-5 h-5 text-[#FF9500] fill-[#FF9500]" />
+                <h3 className="text-lg font-bold text-white md:text-xl">Recommended for You</h3>
               </div>
-              <div className="overflow-x-auto no-scrollbar pb-4 -mx-5 px-5 md:mx-0 md:px-0" onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd}>
-                <div className="flex gap-4 min-w-max md:grid md:grid-cols-2 md:lg:grid-cols-3 md:min-w-0">
-                  {((recommendedVideos.length > 0 ? recommendedVideos : videoResults).slice(0, 6)).map((vid, idx) => (
-                    <div
-                      key={vid.id}
-                      className="flex-shrink-0 w-[160px] md:w-full group cursor-pointer"
-                    >
-                      <div className="relative aspect-video bg-slate-800 rounded-xl overflow-hidden">
-                        <img src={vid.thumbnail} alt={vid.title} className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" />
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                          <div className="w-10 h-10 rounded-full bg-orange-500 flex items-center justify-center text-white shadow-lg">
-                            <Play className="w-4 h-4 fill-white ml-0.5" />
-                          </div>
-                        </div>
-                        <span className="absolute bottom-2 right-2 bg-black/80 text-xs px-2 py-0.5 rounded text-white font-medium">{formatDuration(vid.duration)}</span>
-                      </div>
-                      <div className="mt-2 space-y-1">
-                        <p className="text-sm font-semibold text-white line-clamp-2">{vid.title}</p>
-                        <p className="text-xs text-slate-400 line-clamp-1">{vid.channelTitle}</p>
+              <div className="bg-[#131826] border border-[#1F273B] rounded-[20px] overflow-hidden">
+                {((recommendedVideos.length > 0 ? recommendedVideos : videoResults).slice(0, 1)).map((vid, idx) => (
+                  <div key={vid.id} className="relative aspect-video">
+                    <img src={vid.thumbnail} alt={vid.title} className="w-full h-full object-cover" loading="lazy" />
+                    <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                      <div className="w-16 h-16 rounded-full bg-[#FF9500] flex items-center justify-center text-white shadow-lg">
+                        <Play className="w-6 h-6 fill-white ml-1" />
                       </div>
                     </div>
-                  ))}
-                </div>
+                    <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/90 to-transparent">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <Video className="w-4 h-4 text-red-500 fill-red-500" />
+                          <span className="text-xs font-medium text-white">YouTube</span>
+                        </div>
+                        <span className="bg-[#FF9500] text-white text-xs font-bold px-2 py-1 rounded-full">Chapter 1</span>
+                      </div>
+                      <p className="text-sm font-semibold text-white mt-2 line-clamp-1">{vid.title}</p>
+                      <p className="text-xs text-slate-400 line-clamp-1">{vid.channelTitle}</p>
+                    </div>
+                  </div>
+                ))}
               </div>
             </section>
           )}
 
-          {/* Features Grid - Netflix Style Rows */}
-          <section className="space-y-10 pt-2">
-            {/* Row 1: Core Study Features */}
-            <div>
-              <h3 className="text-lg font-bold text-white mb-4 md:text-xl flex items-center space-x-2">
-                <Sparkle className="w-5 h-5 text-orange-500" />
-                <span>Core Study Tools</span>
-              </h3>
-              <div className="overflow-x-auto no-scrollbar pb-4 -mx-5 px-5 md:mx-0 md:px-0 md:grid md:grid-cols-4 md:gap-4">
-                <div className="flex gap-4 min-w-max md:flex-col md:min-w-0">
-                  {[
-                    { id: 'notes', label: 'AI Notes', sub: 'Chapter Summary', icon: BookOpen, color: 'text-orange-500', bg: 'bg-orange-500/10', gradient: 'from-orange-600 to-amber-500' },
-                    { id: 'questions', label: 'Practice Tests', sub: 'Timed Mock Tests', icon: Trophy, color: 'text-emerald-500', bg: 'bg-emerald-500/10', gradient: 'from-emerald-600 to-teal-500' },
-                    { id: 'flashcards', label: 'Flashcards', sub: 'Spaced Repetition', icon: RotateCcw, color: 'text-pink-500', bg: 'bg-pink-500/10', gradient: 'from-pink-600 to-rose-500' },
-                    { id: 'mindmaps', label: 'Mind Maps', sub: 'Visual Learning', icon: Share2, color: 'text-teal-500', bg: 'bg-teal-500/10', gradient: 'from-teal-600 to-cyan-500' },
-                  ].map((feat) => (
-                    <button
-                      key={feat.id}
-                      onClick={() => {
-                        const t = feat.id === 'notes' ? 'Physics Chapter 1' :
-                          feat.id === 'questions' ? 'JEE Physics Practice Test' :
-                          feat.id === 'flashcards' ? 'Physics Flashcards' :
-                          feat.id === 'mindmaps' ? 'Physics Mind Maps' : 'JEE Physics';
-                        const tab = feat.id === 'notes' ? 'notes' : 'questions';
-                        handleSearch({ preventDefault: () => {} } as React.FormEvent, t, tab as TabId);
-                      }}
-                      className="flex-shrink-0 w-[140px] md:w-full group bg-slate-900/40 border border-slate-800/60 rounded-2xl p-4 flex flex-col space-y-3 hover:border-orange-500/30 transition active:scale-95 cursor-pointer"
-                    >
-                      <div className={cn('w-12 h-12 rounded-xl flex items-center justify-center', feat.bg)}>
-                        <feat.icon className={cn('w-6 h-6', feat.color)} />
-                      </div>
-                      <div className="space-y-1 text-left">
-                        <p className="text-sm font-bold text-white leading-tight group-hover:text-orange-400 transition">{feat.label}</p>
-                        <p className="text-xs text-slate-500 font-medium">{feat.sub}</p>
-                      </div>
-                      <div className="absolute bottom-3 right-3 w-6 h-6 rounded-full bg-gradient-to-br opacity-0 group-hover:opacity-100 transition flex items-center justify-center" style={{ background: feat.gradient }}>
-                        <ArrowRight className="w-3.5 h-3.5 text-white" />
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
+          {/* Quick AI Help */}
+          <section className="space-y-4 pt-4">
+            <div className="flex items-center space-x-2">
+              <Zap className="w-5 h-5 text-[#FF9500]" />
+              <h3 className="text-lg font-bold text-white md:text-xl">Quick AI Help</h3>
             </div>
-
-            {/* Row 2: AI-Powered Features */}
-            <div>
-              <h3 className="text-lg font-bold text-white mb-4 md:text-xl flex items-center space-x-2">
-                <Bot className="w-5 h-5 text-indigo-500" />
-                <span>AI-Powered Learning</span>
-              </h3>
-              <div className="overflow-x-auto no-scrollbar pb-4 -mx-5 px-5 md:mx-0 md:px-0 md:grid md:grid-cols-4 md:gap-4">
-                <div className="flex gap-4 min-w-max md:flex-col md:min-w-0">
-                  {[
-                    { id: 'chat', label: 'AI Tutor', sub: 'Ask Anything', icon: Bot, color: 'text-indigo-500', bg: 'bg-indigo-500/10', gradient: 'from-indigo-600 to-purple-500' },
-                    { id: 'homework', label: 'Homework Solver', sub: 'Photo to Solution', icon: Camera, color: 'text-blue-500', bg: 'bg-blue-500/10', gradient: 'from-blue-600 to-indigo-500' },
-                    { id: 'quickhelp', label: 'Quick AI Help', sub: '5 Smart Modes', icon: Zap, color: 'text-orange-500', bg: 'bg-orange-500/10', gradient: 'from-orange-600 to-amber-500' },
-                    { id: 'progress', label: 'Progress Tracker', sub: 'Analytics & Growth', icon: TrendingUp, color: 'text-amber-500', bg: 'bg-amber-500/10', gradient: 'from-amber-600 to-orange-500' },
-                  ].map((feat) => (
-                    <button
-                      key={feat.id}
-                      onClick={() => {
-                        if (feat.id === 'quickhelp') {
-                          setHasSearched(true);
-                          setActiveTab('questions');
-                        } else {
-                          const t = feat.id === 'chat' ? 'General Doubt' :
-                            feat.id === 'homework' ? 'Physics Homework' :
-                            feat.id === 'progress' ? 'Physics Progress' : 'JEE Physics';
-                          const tab = feat.id === 'chat' ? 'chat' : feat.id === 'homework' ? 'homework' : 'overview';
-                          handleSearch({ preventDefault: () => {} } as React.FormEvent, t, tab as TabId);
-                        }
-                      }}
-                      className="flex-shrink-0 w-[140px] md:w-full group bg-slate-900/40 border border-slate-800/60 rounded-2xl p-4 flex flex-col space-y-3 hover:border-orange-500/30 transition active:scale-95 cursor-pointer"
-                    >
-                      <div className={cn('w-12 h-12 rounded-xl flex items-center justify-center', feat.bg)}>
-                        <feat.icon className={cn('w-6 h-6', feat.color)} />
-                      </div>
-                      <div className="space-y-1 text-left">
-                        <p className="text-sm font-bold text-white leading-tight group-hover:text-orange-400 transition">{feat.label}</p>
-                        <p className="text-xs text-slate-500 font-medium">{feat.sub}</p>
-                      </div>
-                      <div className="absolute bottom-3 right-3 w-6 h-6 rounded-full bg-gradient-to-br opacity-0 group-hover:opacity-100 transition flex items-center justify-center" style={{ background: feat.gradient }}>
-                        <ArrowRight className="w-3.5 h-3.5 text-white" />
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Row 3: Video Intelligence */}
-            <div>
-              <h3 className="text-lg font-bold text-white mb-4 md:text-xl flex items-center space-x-2">
-                <Tv className="w-5 h-5 text-blue-500" />
-                <span>Video Intelligence</span>
-              </h3>
-              <div className="overflow-x-auto no-scrollbar pb-4 -mx-5 px-5 md:mx-0 md:px-0 md:grid md:grid-cols-4 md:gap-4">
-                <div className="flex gap-4 min-w-max md:flex-col md:min-w-0">
-                  {[
-                    { id: 'videos', label: 'Analyzed Lectures', sub: 'In-Page Player', icon: Play, color: 'text-blue-500', bg: 'bg-blue-500/10', gradient: 'from-blue-600 to-indigo-500' },
-                    { id: 'videoqa', label: 'Video Q&A', sub: 'Ask About Video', icon: HelpCircle, color: 'text-purple-500', bg: 'bg-purple-500/10', gradient: 'from-purple-600 to-pink-500' },
-                    { id: 'videonotes', label: 'Video Notes', sub: 'Auto-Generated', icon: FileText, color: 'text-emerald-500', bg: 'bg-emerald-500/10', gradient: 'from-emerald-600 to-teal-500' },
-                    { id: 'videoqns', label: 'Video PYQs', sub: 'From Transcript', icon: TestTube, color: 'text-orange-500', bg: 'bg-orange-500/10', gradient: 'from-orange-600 to-amber-500' },
-                  ].map((feat) => (
-                    <button
-                      key={feat.id}
-                      onClick={() => {
-                        const t = feat.id === 'videos' ? 'Physics Lectures' :
-                          feat.id === 'videoqa' ? 'Video Q&A Physics' :
-                          feat.id === 'videonotes' ? 'Physics Video Notes' :
-                          'JEE Physics Video PYQs';
-                        const tab = feat.id === 'videos' ? 'videos' : 'notes';
-                        handleSearch({ preventDefault: () => {} } as React.FormEvent, t, tab as TabId);
-                      }}
-                      className="flex-shrink-0 w-[140px] md:w-full group bg-slate-900/40 border border-slate-800/60 rounded-2xl p-4 flex flex-col space-y-3 hover:border-orange-500/30 transition active:scale-95 cursor-pointer"
-                    >
-                      <div className={cn('w-12 h-12 rounded-xl flex items-center justify-center', feat.bg)}>
-                        <feat.icon className={cn('w-6 h-6', feat.color)} />
-                      </div>
-                      <div className="space-y-1 text-left">
-                        <p className="text-sm font-bold text-white leading-tight group-hover:text-orange-400 transition">{feat.label}</p>
-                        <p className="text-xs text-slate-500 font-medium">{feat.sub}</p>
-                      </div>
-                      <div className="absolute bottom-3 right-3 w-6 h-6 rounded-full bg-gradient-to-br opacity-0 group-hover:opacity-100 transition flex items-center justify-center" style={{ background: feat.gradient }}>
-                        <ArrowRight className="w-3.5 h-3.5 text-white" />
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </div>
+            <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+              {[
+                { id: 'explain', label: 'Explain', icon: Lightbulb, color: 'bg-yellow-500/20 text-yellow-500' },
+                { id: 'solve', label: 'Solve', icon: Calculator, color: 'bg-blue-500/20 text-blue-500' },
+                { id: 'summarize', label: 'Summarize', icon: FileText, color: 'bg-emerald-500/20 text-emerald-500' },
+                { id: 'quiz', label: 'Quiz Me', icon: HelpCircle, color: 'bg-purple-500/20 text-purple-500' },
+                { id: 'plan', label: 'Study Plan', icon: Calendar, color: 'bg-pink-500/20 text-pink-500' },
+              ].map((mode) => (
+                <button
+                  key={mode.id}
+                  onClick={() => {
+                    setHasSearched(true);
+                    setActiveTab('questions');
+                  }}
+                  className="flex-shrink-0 w-[68px] flex flex-col items-center space-y-2 px-3 py-4 bg-[#131826] border border-[#1F273B] rounded-[16px] hover:border-[#FF9500]/30 transition active:scale-95 cursor-pointer"
+                >
+                  <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center', mode.color)}>
+                    <mode.icon className="w-5 h-5" />
+                  </div>
+                  <span className="text-xs font-bold text-white text-center">{mode.label}</span>
+                </button>
+              ))}
             </div>
           </section>
-
-          {/* CTA Section */}
-          <div className="relative rounded-3xl bg-gradient-to-r from-orange-600/20 via-amber-500/10 to-orange-600/20 border border-orange-500/30 p-6 md:p-8 text-center overflow-hidden">
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-orange-500/20 via-transparent to-transparent"></div>
-            <div className="relative z-10 space-y-3">
-              <h3 className="text-xl font-bold text-white md:text-2xl">Ready to Ace Your Exams?</h3>
-              <p className="text-slate-300 text-sm md:text-base max-w-2xl mx-auto">
-                Join thousands of Indian students using Akshsam AI for JEE, NEET, CBSE, UPSC &amp; GATE preparation.
-                AI-powered notes, video analysis, practice tests, and personal tutoring — all in one app.
-              </p>
-              <button onClick={() => { setTopic('JEE Physics'); }} className="mx-auto bg-orange-600 hover:bg-orange-500 text-white text-sm font-bold py-3 px-8 rounded-full flex items-center space-x-2 transition shadow-lg shadow-orange-600/30 md:text-base">
-                <span>Start Studying Now</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
         </main>
 
-        {/* Bottom Navigation - Netflix Style 5-tab */}
-        <nav className="md:hidden fixed bottom-4 left-4 right-4 bg-slate-900/95 backdrop-blur-xl border border-slate-800 h-16 rounded-[28px] shadow-2xl z-50 flex items-center justify-around px-1">
+        {/* Floating Pill Bottom Navigation */}
+        <nav className="md:hidden fixed bottom-4 left-4 right-4 bg-[#131826] border border-[#1F273B] h-16 rounded-[28px] shadow-2xl z-50 flex items-center justify-around px-1">
           {MOBILE_TABS.map((item) => {
             const isActive = activeTab === item.id;
             return (
@@ -1178,16 +1098,16 @@ export default function Home() {
                   setActiveTab(item.id as TabId);
                 }}
                 className={cn(
-                  'relative flex flex-col items-center space-y-1 py-2 px-3 rounded-2xl transition-all duration-300 active:scale-90 cursor-pointer min-w-[60px]',
+                  'relative flex flex-col items-center space-y-1 py-2 px-3 rounded-[20px] transition-all duration-300 active:scale-90 cursor-pointer min-w-[60px]',
                   isActive
-                    ? 'bg-gradient-to-t from-orange-600/30 to-orange-600/10 text-orange-500 border border-orange-500/30'
+                    ? 'bg-gradient-to-t from-[#FF9500]/30 to-[#FF9500]/10 text-[#FF9500] border border-[#FF9500]/30 shadow-lg shadow-[#FF9500]/20'
                     : 'text-slate-500 hover:text-slate-300'
                 )}
               >
                 <div className="relative">
-                  <item.icon className={cn('w-5 h-5 md:w-6 md:h-6', isActive ? 'text-orange-500' : '')} />
+                  <item.icon className={cn('w-5 h-5 md:w-6 md:h-6', isActive ? 'text-[#FF9500]' : '')} />
                   {isActive && (
-                    <span className="absolute -top-1 -right-1 w-2 h-2 bg-orange-500 rounded-full" />
+                    <span className="absolute -top-1 -right-1 w-2 h-2 bg-[#FF9500] rounded-full" />
                   )}
                 </div>
                 <span className="text-[10px] font-bold leading-none">{item.label}</span>
@@ -1262,31 +1182,33 @@ export default function Home() {
           </div>
         )}
 
-        {/* Mobile Bottom Navigation */}
+        {/* Floating Pill Bottom Navigation - Mobile */}
         {isMobile && (
-          <div className="fixed bottom-0 left-0 right-0 bg-slate-900/95 backdrop-blur border-t border-slate-800 z-50 safe-area-inset-bottom animate-slide-in-up" role="tablist">
-            <div className="grid grid-cols-5 gap-0 px-2 py-1.5 max-w-5xl mx-auto">
-              {MOBILE_TABS.map((tab) => {
-                const Icon = tab.icon;
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id} onClick={() => setActiveTab(tab.id as TabId)} role="tab" aria-selected={isActive}
-                    className={cn('relative flex flex-col items-center gap-1 px-2 py-2 rounded-xl transition', isActive
-                      ? 'bg-orange-500/20 text-orange-400'
-                      : 'text-slate-400 active:text-slate-300')}
-                  >
-                    <div className="relative">
-                      <Icon className={cn('w-5 h-5', isActive && 'text-orange-400')} aria-hidden="true" />
-                      {isActive && <span className="absolute -top-1 -right-1 w-2 h-2 bg-orange-500 rounded-full" />}
-                    </div>
-                    <span className="text-[10px] font-medium">{tab.label}</span>
-                    {isActive && <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1 h-1 bg-orange-500 rounded-full" />}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <nav className="fixed bottom-4 left-4 right-4 bg-[#131826] border border-[#1F273B] h-16 rounded-[28px] shadow-2xl z-50 flex items-center justify-around px-1">
+            {MOBILE_TABS.map((item) => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setActiveTab(item.id as TabId)}
+                  className={cn(
+                    'relative flex flex-col items-center space-y-1 py-2 px-3 rounded-[20px] transition-all duration-300 active:scale-90 cursor-pointer min-w-[60px]',
+                    isActive
+                      ? 'bg-gradient-to-t from-[#FF9500]/30 to-[#FF9500]/10 text-[#FF9500] border border-[#FF9500]/30 shadow-lg shadow-[#FF9500]/20'
+                      : 'text-slate-500 hover:text-slate-300'
+                  )}
+                >
+                  <div className="relative">
+                    <item.icon className={cn('w-5 h-5 md:w-6 md:h-6', isActive ? 'text-[#FF9500]' : '')} />
+                    {isActive && (
+                      <span className="absolute -top-1 -right-1 w-2 h-2 bg-[#FF9500] rounded-full" />
+                    )}
+                  </div>
+                  <span className="text-[10px] font-bold leading-none">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
         )}
 
         {/* Tab Contents */}
