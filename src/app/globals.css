@@ -156,3 +156,30 @@
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Landscape orientation support for mobile bottom nav */
+@media (max-width: 767px) and (orientation: landscape) {
+  .landscape-nav-hide {
+    display: none;
+  }
+  .landscape-nav-compact {
+    height: 48px !important;
+    bottom: 2px !important;
+  }
+  .landscape-nav-compact .nav-icon {
+    width: 20px !important;
+    height: 20px !important;
+  }
+  .landscape-nav-compact .nav-label {
+    font-size: 8px !important;
+    line-height: 1 !important;
+  }
+  .landscape-nav-compact .nav-indicator {
+    width: 6px !important;
+    height: 6px !important;
+  }
+  /* Add padding for landscape nav */
+  main.landscape-padding {
+    padding-bottom: 60px !important;
+  }
+}

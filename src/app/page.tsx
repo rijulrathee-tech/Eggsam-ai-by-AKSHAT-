@@ -87,6 +87,7 @@ interface ChatMessage {
 interface NotesState {
   content: string;
   loaded: boolean;
+  sourcesUsed?: Array<{ source: string; title: string; url?: string }>;
 }
 
 interface QuestionEval {
@@ -285,6 +286,34 @@ export default function Home() {
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
+  // Handle orientation changes for bottom nav
+  useEffect(() => {
+    const handleOrientationChange = () => {
+      const isLandscape = window.innerWidth > window.innerHeight && window.innerWidth < 768;
+      const portraitNavs = document.querySelectorAll('.landscape-nav-hide');
+      const landscapeNavs = document.querySelectorAll('.landscape-nav-compact');
+      const mainContent = document.querySelector('main.landscape-padding') || document.querySelector('main');
+
+      portraitNavs.forEach(nav => {
+        (nav as HTMLElement).style.display = isLandscape ? 'none' : 'flex';
+      });
+      landscapeNavs.forEach(nav => {
+        (nav as HTMLElement).style.display = isLandscape ? 'flex' : 'none';
+      });
+      if (mainContent) {
+        (mainContent as HTMLElement).classList.toggle('landscape-padding', isLandscape);
+      }
+    };
+
+    handleOrientationChange(); // Initial check
+    window.addEventListener('orientationchange', handleOrientationChange);
+    window.addEventListener('resize', handleOrientationChange);
+    return () => {
+      window.removeEventListener('orientationchange', handleOrientationChange);
+      window.removeEventListener('resize', handleOrientationChange);
+    };
+  }, []);
+
   // Fetch recommended videos when searchQuery changes
   useEffect(() => {
     if (searchQuery && videoResults.length > 0) {
@@ -359,7 +388,7 @@ export default function Home() {
 
       const notesResp = await fetch(`/api/notes?topic=${encodeURIComponent(t)}`);
       const notesData = await notesResp.json();
-      setNotesState({ content: notesData.notes || '', loaded: true });
+      setNotesState({ content: notesData.notes || '', loaded: true, sourcesUsed: notesData.sourcesUsed || [] });
 
       const questionsResp = await fetch(`/api/questions?topic=${encodeURIComponent(t)}`);
       const questionsData = await questionsResp.json();
@@ -375,6 +404,7 @@ export default function Home() {
       setNotesState({
         content: analyzeData.notes || notesData.notes || '',
         loaded: true,
+        sourcesUsed: notesData.sourcesUsed || [],
       });
 
       const videoQuestions = analyzeData.questions || [];
@@ -410,7 +440,7 @@ export default function Home() {
       try {
         const notesResp = await fetch(`/api/notes?topic=${encodeURIComponent(t)}`);
         const notesData = await notesResp.json();
-        setNotesState({ content: notesData.notes || '', loaded: true });
+        setNotesState({ content: notesData.notes || '', loaded: true, sourcesUsed: notesData.sourcesUsed || [] });
       } catch (ne) {
         console.error('Fallback notes error:', ne);
       }
@@ -902,7 +932,7 @@ export default function Home() {
           </div>
         </header>
 
-        <main className="flex-1 px-5 py-4 space-y-6 md:px-8 md:max-w-7xl md:mx-auto md:space-y-8 pb-24 md:pb-0">
+        <main className="flex-1 px-5 py-4 space-y-6 md:px-8 md:max-w-7xl md:mx-auto md:space-y-8 pb-24 md:pb-0 landscape-padding">
           {/* Search Bar */}
           <div className="relative group">
             <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
@@ -1087,7 +1117,7 @@ export default function Home() {
         </main>
 
         {/* Floating Pill Bottom Navigation */}
-        <nav className="md:hidden fixed bottom-4 left-4 right-4 bg-[#131826] border border-[#1F273B] h-16 rounded-[28px] shadow-2xl z-50 flex items-center justify-around px-1">
+        <nav className="md:hidden fixed bottom-4 left-4 right-4 bg-[#131826] border border-[#1F273B] h-16 rounded-[28px] shadow-2xl z-50 flex items-center justify-around px-1 landscape-nav-hide" id="landing-bottom-nav">
           {MOBILE_TABS.map((item) => {
             const isActive = activeTab === item.id;
             return (
@@ -1105,12 +1135,42 @@ export default function Home() {
                 )}
               >
                 <div className="relative">
-                  <item.icon className={cn('w-5 h-5 md:w-6 md:h-6', isActive ? 'text-[#FF9500]' : '')} />
+                  <item.icon className={cn('w-5 h-5 md:w-6 md:h-6 nav-icon', isActive ? 'text-[#FF9500]' : '')} />
                   {isActive && (
-                    <span className="absolute -top-1 -right-1 w-2 h-2 bg-[#FF9500] rounded-full" />
+                    <span className="absolute -top-1 -right-1 w-2 h-2 bg-[#FF9500] rounded-full nav-indicator" />
                   )}
                 </div>
-                <span className="text-[10px] font-bold leading-none">{item.label}</span>
+                <span className="text-[10px] font-bold leading-none nav-label">{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Landscape Compact Bottom Navigation */}
+        <nav className="md:hidden fixed bottom-2 left-4 right-4 bg-[#131826] border border-[#1F273B] h-12 rounded-[20px] shadow-2xl z-50 flex items-center justify-around px-1 landscape-nav-compact hidden" id="landing-bottom-nav-landscape">
+          {MOBILE_TABS.map((item) => {
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={`landscape-${item.id}`}
+                onClick={() => {
+                  setHasSearched(true);
+                  setActiveTab(item.id as TabId);
+                }}
+                className={cn(
+                  'relative flex flex-col items-center space-y-0.5 py-1 px-2 rounded-[16px] transition-all duration-300 active:scale-90 cursor-pointer min-w-[50px]',
+                  isActive
+                    ? 'bg-gradient-to-t from-[#FF9500]/30 to-[#FF9500]/10 text-[#FF9500] border border-[#FF9500]/30 shadow-lg shadow-[#FF9500]/20'
+                    : 'text-slate-500 hover:text-slate-300'
+                )}
+              >
+                <div className="relative">
+                  <item.icon className={cn('nav-icon', isActive ? 'text-[#FF9500]' : '')} />
+                  {isActive && (
+                    <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-[#FF9500] rounded-full nav-indicator" />
+                  )}
+                </div>
+                <span className="nav-label">{item.label}</span>
               </button>
             );
           })}
@@ -1147,7 +1207,7 @@ export default function Home() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 flex flex-col pb-24 md:pb-0">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 flex flex-col pb-24 md:pb-0 landscape-padding">
         {/* Search Header Bar */}
         <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4 animate-fade-in">
           <div className="flex items-center space-x-3 min-w-0">
@@ -1184,31 +1244,61 @@ export default function Home() {
 
         {/* Floating Pill Bottom Navigation - Mobile */}
         {isMobile && (
-          <nav className="md:hidden fixed bottom-4 left-4 right-4 bg-[#131826] border border-[#1F273B] h-16 rounded-[28px] shadow-2xl z-50 flex items-center justify-around px-1">
-            {MOBILE_TABS.map((item) => {
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id as TabId)}
-                  className={cn(
-                    'relative flex flex-col items-center space-y-1 py-2 px-3 rounded-[20px] transition-all duration-300 active:scale-90 cursor-pointer min-w-[60px]',
-                    isActive
-                      ? 'bg-gradient-to-t from-[#FF9500]/30 to-[#FF9500]/10 text-[#FF9500] border border-[#FF9500]/30 shadow-lg shadow-[#FF9500]/20'
-                      : 'text-slate-500 hover:text-slate-300'
-                  )}
-                >
-                  <div className="relative">
-                    <item.icon className={cn('w-5 h-5 md:w-6 md:h-6', isActive ? 'text-[#FF9500]' : '')} />
-                    {isActive && (
-                      <span className="absolute -top-1 -right-1 w-2 h-2 bg-[#FF9500] rounded-full" />
+          <>
+            {/* Portrait Bottom Navigation */}
+            <nav className="md:hidden fixed bottom-4 left-4 right-4 bg-[#131826] border border-[#1F273B] h-16 rounded-[28px] shadow-2xl z-50 flex items-center justify-around px-1 landscape-nav-hide" id="searched-bottom-nav">
+              {MOBILE_TABS.map((item) => {
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveTab(item.id as TabId)}
+                    className={cn(
+                      'relative flex flex-col items-center space-y-1 py-2 px-3 rounded-[20px] transition-all duration-300 active:scale-90 cursor-pointer min-w-[60px]',
+                      isActive
+                        ? 'bg-gradient-to-t from-[#FF9500]/30 to-[#FF9500]/10 text-[#FF9500] border border-[#FF9500]/30 shadow-lg shadow-[#FF9500]/20'
+                        : 'text-slate-500 hover:text-slate-300'
                     )}
-                  </div>
-                  <span className="text-[10px] font-bold leading-none">{item.label}</span>
-                </button>
-              );
-            })}
-          </nav>
+                  >
+                    <div className="relative">
+                      <item.icon className={cn('w-5 h-5 md:w-6 md:h-6 nav-icon', isActive ? 'text-[#FF9500]' : '')} />
+                      {isActive && (
+                        <span className="absolute -top-1 -right-1 w-2 h-2 bg-[#FF9500] rounded-full nav-indicator" />
+                      )}
+                    </div>
+                    <span className="text-[10px] font-bold leading-none nav-label">{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* Landscape Compact Bottom Navigation */}
+            <nav className="md:hidden fixed bottom-2 left-4 right-4 bg-[#131826] border border-[#1F273B] h-12 rounded-[20px] shadow-2xl z-50 flex items-center justify-around px-1 landscape-nav-compact hidden" id="searched-bottom-nav-landscape">
+              {MOBILE_TABS.map((item) => {
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={`landscape-${item.id}`}
+                    onClick={() => setActiveTab(item.id as TabId)}
+                    className={cn(
+                      'relative flex flex-col items-center space-y-0.5 py-1 px-2 rounded-[16px] transition-all duration-300 active:scale-90 cursor-pointer min-w-[50px]',
+                      isActive
+                        ? 'bg-gradient-to-t from-[#FF9500]/30 to-[#FF9500]/10 text-[#FF9500] border border-[#FF9500]/30 shadow-lg shadow-[#FF9500]/20'
+                        : 'text-slate-500 hover:text-slate-300'
+                    )}
+                  >
+                    <div className="relative">
+                      <item.icon className={cn('nav-icon', isActive ? 'text-[#FF9500]' : '')} />
+                      {isActive && (
+                        <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-[#FF9500] rounded-full nav-indicator" />
+                      )}
+                    </div>
+                    <span className="nav-label">{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </>
         )}
 
         {/* Tab Contents */}
@@ -1352,10 +1442,33 @@ export default function Home() {
               <div className="p-4 sm:p-6 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <h3 className="text-xl font-bold text-white">AI-Generated Revision Notes</h3>
                 <div className="flex flex-wrap items-center gap-2">
+                  {notes.loaded && notes.sourcesUsed && notes.sourcesUsed.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mb-2 sm:mb-0" style={{maxWidth: '100%'}}>
+                      {notes.sourcesUsed.slice(0, 6).map((src: any, idx: number) => {
+                        const isOfficial = src.source?.includes('NCERT') || src.source?.includes('CBSE');
+                        return (
+                          <span key={idx} className={cn(
+                            'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium transition',
+                            isOfficial
+                              ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30'
+                              : 'bg-slate-800 text-slate-300 border border-slate-700 hover:border-orange-500/30'
+                          )}>
+                            {isOfficial && <span className="text-[9px]">🏛️</span>}
+                            {src.source}
+                          </span>
+                        );
+                      })}
+                      {notes.sourcesUsed.length > 6 && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
+                          +{notes.sourcesUsed.length - 6} more
+                        </span>
+                      )}
+                    </div>
+                  )}
                   {notes.loaded && (
                     <>
                       <p className="text-xs text-slate-400 hidden sm:block">
-                        {videoAnalysis?.source ? `Video Analysis: ${videoAnalysis.source}` : 'Wikipedia base + Indian exam pattern structuring'}
+                        {videoAnalysis?.source ? `Video Analysis: ${videoAnalysis.source}` : 'Wikipedia base + Indian exam pattern structuring + NCERT/CBSE Official'}
                       </p>
                       <button onClick={handleDownloadPDFNotes} className="text-xs bg-orange-500/20 text-orange-300 hover:bg-orange-500/30 px-3 py-1.5 rounded-lg border border-orange-500/30 transition flex items-center space-x-1">
                         <Download className="w-3 h-3" /><span>Download PDF</span>

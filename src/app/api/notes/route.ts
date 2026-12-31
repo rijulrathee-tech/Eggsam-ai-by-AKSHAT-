@@ -4,6 +4,36 @@ import { searchEducation, fetchPageText } from '@/lib/education';
 
 const OPENROUTER_BASE = 'https://openrouter.ai/api/v1';
 
+// NCERT/CBSE Official sources
+const NCERT_BASE_URLS = [
+  'https://ncert.nic.in/textbook/pdf/',
+  'https://ncert.nic.in/textbook/',
+  'https://ncert.nic.in/',
+];
+
+const CBSE_BASE_URLS = [
+  'https://cbseacademic.nic.in/',
+  'https://cbse.gov.in/',
+];
+
+// Subject mapping for NCERT textbooks
+const NCERT_SUBJECTS: Record<string, string[]> = {
+  physics: ['Physics Part I', 'Physics Part II'],
+  chemistry: ['Chemistry Part I', 'Chemistry Part II'],
+  mathematics: ['Mathematics Part I', 'Mathematics Part II'],
+  biology: ['Biology'],
+  science: ['Science'],
+  maths: ['Mathematics'],
+};
+
+interface NCERTBook {
+  class: string;
+  subject: string;
+  title: string;
+  url: string;
+  chapter?: string;
+}
+
 interface SearchSource {
   title: string;
   snippet: string;
@@ -15,6 +45,156 @@ interface WikipediaExtract {
   title: string;
   extract: string;
   missing: boolean;
+}
+
+// Search NCERT official website for topic
+async function searchNCERTOfficial(topic: string): Promise<SearchSource[]> {
+  const results: SearchSource[] = [];
+
+  try {
+    // Search NCERT textbook PDFs and content
+    const queries = [
+      `site:ncert.nic.in "${topic}" textbook`,
+      `site:ncert.nic.in "${topic}" chapter`,
+      `site:ncert.nic.in "${topic}" solutions`,
+      `site:ncert.nic.in "${topic}" exercise`,
+    ];
+
+    for (const query of queries) {
+      const r = await fetch(`https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`, {
+        headers: { 'User-Agent': 'EggsamAI/1.0 (educational exam prep app)', 'Accept-Language': 'en-US,en;q=0.9' },
+      });
+      if (!r.ok) continue;
+
+      const html = await r.text();
+      if (/anomaly|captcha/i.test(html)) continue;
+
+      const links = [...html.matchAll(/<a[^>]+class="result-link"[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)];
+      const snippets = [...html.matchAll(/class="result-snippet"[^>]*>([\s\S]*?)<\/a>/g)];
+
+      for (let i = 0; i < links.length && i < 3; i++) {
+        const url = links[i][1];
+        const title = links[i][2].replace(/<[^>]+>/g, '').trim();
+        const snippet = snippets[i]?.[1]?.replace(/<[^>]+>/g, '').trim() || '';
+
+        if (title && url && !url.startsWith('//') && url.includes('ncert.nic.in')) {
+          results.push({
+            title: `NCERT Official: ${title}`,
+            snippet: snippet.slice(0, 300),
+            url: url.startsWith('http') ? url : `https://${url.replace(/^\.?\//, '')}`,
+            source: 'NCERT Official',
+          });
+        }
+      }
+    }
+  } catch (e) {
+    console.error('NCERT search error:', e);
+  }
+
+  return results.slice(0, 5);
+}
+
+// Search CBSE official website for topic
+async function searchCBSEOfficial(topic: string): Promise<SearchSource[]> {
+  const results: SearchSource[] = [];
+
+  try {
+    const queries = [
+      `site:cbseacademic.nic.in "${topic}"`,
+      `site:cbse.gov.in "${topic}" syllabus`,
+      `site:cbseacademic.nic.in "${topic}" sample paper`,
+      `site:cbseacademic.nic.in "${topic}" marking scheme`,
+    ];
+
+    for (const query of queries) {
+      const r = await fetch(`https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`, {
+        headers: { 'User-Agent': 'EggsamAI/1.0 (educational exam prep app)', 'Accept-Language': 'en-US,en;q=0.9' },
+      });
+      if (!r.ok) continue;
+
+      const html = await r.text();
+      if (/anomaly|captcha/i.test(html)) continue;
+
+      const links = [...html.matchAll(/<a[^>]+class="result-link"[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)];
+      const snippets = [...html.matchAll(/class="result-snippet"[^>]*>([\s\S]*?)<\/a>/g)];
+
+      for (let i = 0; i < links.length && i < 3; i++) {
+        const url = links[i][1];
+        const title = links[i][2].replace(/<[^>]+>/g, '').trim();
+        const snippet = snippets[i]?.[1]?.replace(/<[^>]+>/g, '').trim() || '';
+
+        if (title && url && !url.startsWith('//') && (url.includes('cbseacademic.nic.in') || url.includes('cbse.gov.in'))) {
+          results.push({
+            title: `CBSE Official: ${title}`,
+            snippet: snippet.slice(0, 300),
+            url: url.startsWith('http') ? url : `https://${url.replace(/^\.?\//, '')}`,
+            source: 'CBSE Official',
+          });
+        }
+      }
+    }
+  } catch (e) {
+    console.error('CBSE search error:', e);
+  }
+
+  return results.slice(0, 5);
+}
+
+// Fetch NCERT textbook chapter content directly
+async function fetchNCERTChapterContent(topic: string): Promise<SearchSource[]> {
+  const results: SearchSource[] = [];
+
+  try {
+    // Try to find relevant NCERT textbook chapters
+    const subjectKeywords = {
+      physics: ['physics', 'mechanics', 'thermodynamics', 'electromagnetism', 'optics', 'waves', 'modern physics'],
+      chemistry: ['chemistry', 'organic', 'inorganic', 'physical chemistry', 'reactions', 'periodic'],
+      mathematics: ['mathematics', 'algebra', 'calculus', 'geometry', 'trigonometry', 'statistics', 'probability'],
+      biology: ['biology', 'cell', 'genetics', 'evolution', 'ecology', 'human physiology', 'plant physiology'],
+    };
+
+    let detectedSubject = '';
+    for (const [subject, keywords] of Object.entries(subjectKeywords)) {
+      if (keywords.some(k => topic.toLowerCase().includes(k))) {
+        detectedSubject = subject;
+        break;
+      }
+    }
+
+    if (detectedSubject) {
+      // Search for NCERT textbook chapters for the detected subject
+      const query = `site:ncert.nic.in "${detectedSubject}" class 11 OR class 12 "${topic}" chapter`;
+      const r = await fetch(`https://lite.duckduckgo.com/lite/?q=${encodeURIComponent(query)}`, {
+        headers: { 'User-Agent': 'EggsamAI/1.0', 'Accept-Language': 'en-US,en;q=0.9' },
+      });
+      if (r.ok) {
+        const html = await r.text();
+        if (!/anomaly|captcha/i.test(html)) {
+          const links = [...html.matchAll(/<a[^>]+class="result-link"[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)];
+          const snippets = [...html.matchAll(/class="result-snippet"[^>]*>([\s\S]*?)<\/a>/g)];
+
+          for (let i = 0; i < links.length && i < 3; i++) {
+            const url = links[i][1];
+            const title = links[i][2].replace(/<[^>]+>/g, '').trim();
+            const snippet = snippets[i]?.[1]?.replace(/<[^>]+>/g, '').trim() || '';
+
+            if (title && url && !url.startsWith('//') && url.includes('ncert.nic.in')) {
+              results.push({
+                title: `NCERT Textbook: ${title}`,
+                snippet: snippet.slice(0, 300),
+                url: url.startsWith('http') ? url : `https://${url.replace(/^\.?\//, '')}`,
+                source: 'NCERT Textbook',
+              });
+            }
+          }
+        }
+      }
+    }
+  } catch (e) {
+    console.error('NCERT chapter fetch error:', e);
+  }
+
+  return results;
 }
 
 // Fetch Wikipedia summary for topic-based notes
@@ -83,7 +263,46 @@ async function searchMultipleSources(topic: string): Promise<SearchSource[]> {
     console.error('Education search error:', e);
   }
 
-  // 3. Additional search for Indian exam content
+  // 3. NCERT Official website integration
+  try {
+    const ncertResults = await searchNCERTOfficial(topic);
+    for (const r of ncertResults) {
+      if (!seenUrls.has(r.url)) {
+        seenUrls.add(r.url);
+        allResults.push(r);
+      }
+    }
+  } catch (e) {
+    console.error('NCERT official search error:', e);
+  }
+
+  // 4. CBSE Official website integration
+  try {
+    const cbseResults = await searchCBSEOfficial(topic);
+    for (const r of cbseResults) {
+      if (!seenUrls.has(r.url)) {
+        seenUrls.add(r.url);
+        allResults.push(r);
+      }
+    }
+  } catch (e) {
+    console.error('CBSE official search error:', e);
+  }
+
+  // 5. NCERT Textbook chapters
+  try {
+    const ncertChapterResults = await fetchNCERTChapterContent(topic);
+    for (const r of ncertChapterResults) {
+      if (!seenUrls.has(r.url)) {
+        seenUrls.add(r.url);
+        allResults.push(r);
+      }
+    }
+  } catch (e) {
+    console.error('NCERT chapter search error:', e);
+  }
+
+  // 6. Additional search for Indian exam content
   const extraQueries = [
     `${topic} JEE NEET important questions`,
     `${topic} NCERT solutions`,
@@ -203,8 +422,13 @@ Include these sections (adapt the naming if the topic is not formula-based, e.g.
 
 Aim for depth and completeness. Use Markdown formatting (headers, bullets, bold for key terms, tables where useful). Do not pad with filler; every line should add exam value. Return only the notes in ENGLISH ONLY.`;
 
-  const result = await callOpenRouterWrapper(systemPrompt, userPrompt);
-  return result && result.length > 800 ? result : null;
+  try {
+    const result = await callOpenRouterWrapper(systemPrompt, userPrompt);
+    return result && result.length > 800 ? result : null;
+  } catch (e) {
+    console.error('LLM notes generation failed, using fallback:', e);
+    return null;
+  }
 }
 
 // Fallback structured notes when no LLM key or LLM fails
