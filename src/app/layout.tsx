@@ -24,7 +24,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "en_IN",
-    url: "https://eggsam.ai",
+    url: "https://aksham-ai.netlify.app",
     title: "Akshsam AI — Smart Indian Exam Prep",
     description: "Ace JEE, NEET, CBSE, UPSC, GATE with AI. YouTube analysis, PYQs, notes, homework solver.",
     siteName: "Akshsam AI",

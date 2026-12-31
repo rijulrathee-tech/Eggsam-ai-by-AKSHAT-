@@ -856,14 +856,13 @@ export default function Home() {
             { id: 'chat', label: 'AI Tutor', icon: Bot },
             { id: 'more', label: 'More', icon: LayoutGrid },
           ].map((item) => {
-            const isActive = item.id === 'home';
+            const isActive = activeTab === item.id;
             return (
               <button
                 key={item.id}
                 onClick={() => {
-                  if (item.id === 'notes') { setHasSearched(true); setActiveTab('notes'); }
-                  if (item.id === 'videos') { setHasSearched(true); setActiveTab('videos'); }
-                  if (item.id === 'chat') { setHasSearched(true); setActiveTab('chat'); }
+                  setHasSearched(true);
+                  setActiveTab(item.id as TabId);
                 }}
                 className={cn(
                   'flex items-center space-x-2 py-2.5 px-4 rounded-2xl transition-all duration-300 active:scale-90 cursor-pointer',
