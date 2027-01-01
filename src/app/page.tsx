@@ -33,7 +33,11 @@ import {
   SlidersHorizontal, Calculator, Calendar
 } from 'lucide-react';
 import { SideDrawer } from '@/components/ui/SideDrawer';
-import { cn } from '@/lib/utils';
+import { VideoPlayer } from '@/components/ui/VideoPlayer';
+import { VideoCard } from '@/components/ui/VideoCard';
+import { NCERTTextbooks } from '@/components/ui/NCERTTextbooks';
+import { MindMapTree } from '@/components/ui/MindMapTree';
+import { cn, formatViews } from '@/lib/utils';
 
 interface WebResult {
   title: string;
@@ -42,7 +46,7 @@ interface WebResult {
   source: string;
 }
 
-interface VideoResult {
+export interface VideoResult {
   id: string;
   title: string;
   channelTitle: string;
@@ -51,9 +55,16 @@ interface VideoResult {
   views: string;
   relevanceScore: number;
   embedUrl: string;
+  url: string;
 }
 
 export type QuestionType = 'mcq' | 'descriptive' | 'short-answer' | 'long-answer' | 'numerical';
+
+export interface MindMapNode {
+  id: string;
+  label: string;
+  children: MindMapNode[];
+}
 
 interface Question {
   id: string;
@@ -63,6 +74,8 @@ interface Question {
   source: string;
   marks: number;
   importance: 'High' | 'Medium' | 'Critical';
+  correctAnswer?: string; // For MCQ
+  answer?: string; // For non-MCQ
 }
 
 interface SubmittedQuestion {
@@ -113,6 +126,7 @@ const TABS = [
   { id: 'homework', label: 'Homework', icon: Camera, short: 'HW' },
   { id: 'chat', label: 'AI Tutor', icon: MessageSquare, short: 'Chat' },
   { id: 'flashcards', label: 'Flashcards', icon: RotateCcw, short: 'Cards' },
+  { id: 'textbooks', label: 'Textbooks', icon: BookOpen, short: 'Books' },
 ] as const;
 
 type TabId = typeof TABS[number]['id'];
@@ -126,10 +140,6 @@ const EXAM_TYPES = [
 
 function formatDuration(d: string) {
   return d || '—';
-}
-
-function formatViews(v: string) {
-  return v || '—';
 }
 
 function getTypeBadgeColor(type: QuestionType) {
@@ -152,68 +162,11 @@ function getImportanceColor(imp: string) {
   }
 }
 
-// Video Card Component for Netflix-style recommendation rows
-interface VideoCardProps {
-  vid: VideoResult;
-  isRecommended: boolean;
-  playingVideo: string | null;
-  setPlayingVideo: (id: string | null) => void;
-  videoAnalysis: {
-    video: { id: string; title: string; channel: string; url: string } | null;
-  } | null;
-}
-
-const VideoCard: React.FC<VideoCardProps> = ({ vid, isRecommended, playingVideo, setPlayingVideo, videoAnalysis }) => (
-  <div className="snap-center w-[80%] sm:w-[70%] md:w-[60%] lg:w-[300px] flex-shrink-0">
-    <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden hover:border-orange-500/50 transition flex flex-col">
-      <div className="relative aspect-video bg-slate-800 flex items-center justify-center">
-        <img src={vid.thumbnail} alt={vid.title} className="w-full h-full object-cover opacity-80" loading="lazy" />
-        <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-          <div className="w-12 h-12 rounded-full bg-orange-500 flex items-center justify-center text-white shadow-lg">
-            <Play className="w-5 h-5 fill-white ml-0.5" />
-          </div>
-        </div>
-        <span className="absolute bottom-2 right-2 bg-black/80 text-xs px-2 py-0.5 rounded text-white font-medium">{formatDuration(vid.duration)}</span>
-        {videoAnalysis?.video?.id === vid.id && (
-          <span className="absolute top-2 left-2 bg-orange-500 text-white text-xs px-2 py-0.5 rounded font-medium animate-pulse-glow">AI Analyzed</span>
-        )}
-        {isRecommended && (
-          <span className="absolute top-2 right-2 bg-emerald-500 text-white text-xs px-2 py-0.5 rounded font-medium">Recommended</span>
-        )}
-      </div>
-      <div className="p-4 flex-1 flex flex-col justify-between">
-        <div>
-          <span className="text-xs text-orange-400 font-medium">{vid.channelTitle}</span>
-          <h5 className="font-semibold text-white text-sm mt-1 line-clamp-2">{vid.title}</h5>
-        </div>
-        <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-          <span>{formatViews(vid.views)}</span>
-          <span className="text-emerald-400 font-medium">Relevance: {vid.relevanceScore}%</span>
-        </div>
-      </div>
-      <div className="mt-3 p-3 bg-slate-950 rounded-xl border border-slate-700">
-        <div className="flex items-center space-x-2 text-xs text-slate-400">
-          <span>Watch in-page:</span>
-          <button onClick={() => setPlayingVideo(playingVideo === vid.id ? null : vid.id)} className="text-orange-400 hover:text-orange-300 underline cursor-pointer font-medium">
-            {playingVideo === vid.id ? '❌ Close Player' : '▶️ Watch In-Page'}
-          </button>
-        </div>
-        {playingVideo === vid.id && (
-          <div className="mt-2 rounded-lg overflow-hidden bg-black animate-fade-in">
-            <iframe src={`${vid.embedUrl}&autoplay=1`} title={vid.title} className="w-full aspect-video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
-          </div>
-        )}
-        <small className="text-orange-400/60 block mt-1">Video plays inside this page — you never leave Akshsam AI</small>
-      </div>
-    </div>
-  </div>
-);
-
 // Feature components for the new Netflix-style UI
 const FeatureComponents = () => {
   const [practiceTests, setPracticeTests] = useState<any[]>([]);
   const [flashcards, setFlashcards] = useState<any[]>([]);
-  const [mindmapData, setMindmapData] = useState<string>('');
+  const [mindmapData, setMindmapData] = useState<{ root: MindMapNode; topic: string } | null>(null);
   const [quickAIHelpMode, setQuickAIHelpMode] = useState<string>('teach');
   const [quickAIHelpResult, setQuickAIHelpResult] = useState<string>('');
   const [quickAIHelpLoading, setQuickAIHelpLoading] = useState(false);
@@ -313,7 +266,7 @@ export default function Home() {
   const [showFlashcardAnswer, setShowFlashcardAnswer] = useState(false);
   const [flashcardsGenerating, setFlashcardsGenerating] = useState(false);
 
-  const [mindmapData, setMindmapData] = useState<string>('');
+  const [mindmapData, setMindmapData] = useState<{ root: MindMapNode; topic: string } | null>(null);
   const [mindmapGenerating, setMindmapGenerating] = useState(false);
 
   const [quickAIHelpMode, setQuickAIHelpMode] = useState<string>('teach');
@@ -321,6 +274,11 @@ export default function Home() {
   const [quickAIHelpLoading, setQuickAIHelpLoading] = useState(false);
 
   const [recommendedVideos, setRecommendedVideos] = useState<VideoResult[]>([]);
+
+  // Video Player state (YouTube-style sticky player)
+  const [nowPlayingVideo, setNowPlayingVideo] = useState<VideoResult | null>(null);
+  const [recentlyPlayed, setRecentlyPlayed] = useState<VideoResult[]>([]);
+  const [isPlayerMinimized, setIsPlayerMinimized] = useState(false);
 
   // Side drawer state
   const [showSideDrawer, setShowSideDrawer] = useState(false);
@@ -429,7 +387,7 @@ export default function Home() {
     // Reset new feature states
     setPracticeTests([]);
     setFlashcards([]);
-    setMindmapData('');
+    setMindmapData(null);
     setQuickAIHelpResult('');
     setRecommendedVideos([]);
     setCurrentPracticeTest(0);
@@ -900,6 +858,17 @@ export default function Home() {
     } finally {
       setMindmapGenerating(false);
     }
+  };
+
+  // Handle Video Play - sets nowPlayingVideo and adds to recentlyPlayed
+  const handleVideoPlay = (video: VideoResult) => {
+    setNowPlayingVideo(video);
+    setIsPlayerMinimized(false);
+    setRecentlyPlayed(prev => {
+      // Remove if already exists, add to front
+      const filtered = prev.filter(v => v.id !== video.id);
+      return [video, ...filtered].slice(0, 20); // Keep last 20
+    });
   };
 
   // Quick AI Help
@@ -1392,81 +1361,128 @@ export default function Home() {
             <div className="space-y-6">
               <div className="flex items-center justify-between">
                 <h4 className="text-md font-semibold text-white">📺 Analyzed Indian Educational Videos</h4>
-                {isMobile && (
-                  <div className="flex items-center space-x-2 text-xs text-slate-400">
-                    <span>{currentVideoIndex + 1} / {videoResults.length}</span>
-                    <button onClick={() => setCurrentVideoIndex(i => Math.max(0, i - 1))} disabled={currentVideoIndex === 0} className="p-1 text-slate-400 hover:text-white disabled:opacity-30"><ChevronLeft className="w-4 h-4" /></button>
-                    <button onClick={() => setCurrentVideoIndex(i => Math.min(videoResults.length - 1, i + 1))} disabled={currentVideoIndex >= videoResults.length - 1} className="p-1 text-slate-400 hover:text-white disabled:opacity-30"><ArrowRightIcon className="w-4 h-4" /></button>
-                  </div>
-                )}
               </div>
 
-              {/* Netflix-style Recommendation Rows */}
-              {videoResults.length > 0 && (
+              {videoResults.length > 0 ? (
                 <>
-                  {/* Recommended for You Row */}
-                  {(recommendedVideos.length > 0 || videoResults.length > 0) && (
-                    <section className="space-y-3 animate-fade-in-up">
-                      <div className="flex items-center justify-between px-1">
-                        <h4 className="text-base font-bold text-white flex items-center space-x-2">
-                          <Sparkles className="w-4 h-4 text-orange-500" />
-                          <span>Recommended for You</span>
-                        </h4>
-                        {isMobile && (
-                          <span className="text-xs text-slate-500">Swipe →</span>
-                        )}
-                      </div>
-                      <div className="overflow-x-auto no-scrollbar pb-4 -mx-4 px-4 snap-x snap-mandatory flex gap-3">
-                        {(recommendedVideos.length > 0 ? recommendedVideos : videoResults.slice(0, 5)).map((vid, idx) => (
-                          <VideoCard key={vid.id} vid={vid} isRecommended={true} playingVideo={playingVideo} setPlayingVideo={setPlayingVideo} videoAnalysis={videoAnalysis} />
-                        ))}
-                      </div>
-                    </section>
-                  )}
-
-                  {/* Continue Watching Row */}
-                  {playingVideo && (
-                    <section className="space-y-3 animate-fade-in-up">
-                      <div className="flex items-center justify-between px-1">
-                        <h4 className="text-base font-bold text-white flex items-center space-x-2">
-                          <Play className="w-4 h-4 text-emerald-500" />
-                          <span>Continue Watching</span>
-                        </h4>
-                      </div>
-                      <div className="overflow-x-auto no-scrollbar pb-4 -mx-4 px-4 snap-x snap-mandatory flex gap-3">
-                        {videoResults.filter(v => v.id === playingVideo).map((vid, idx) => (
-                          <VideoCard key={vid.id} vid={vid} isRecommended={false} playingVideo={playingVideo} setPlayingVideo={setPlayingVideo} videoAnalysis={videoAnalysis} />
-                        ))}
-                      </div>
-                    </section>
-                  )}
-
-                  {/* More Videos Row */}
-                  <section className="space-y-3 animate-fade-in-up">
-                    <div className="flex items-center justify-between px-1">
-                      <h4 className="text-base font-bold text-white flex items-center space-x-2">
-                        <Video className="w-4 h-4 text-slate-400" />
-                        <span>More Videos ({videoResults.length})</span>
-                      </h4>
-                      {isMobile && (
-                        <span className="text-xs text-slate-500">Swipe →</span>
+                  {/* Netflix-style Recommendation Rows - Mobile: Vertical List, Desktop: Grid */}
+                  {isMobile ? (
+                    /* Mobile: Vertical list of cards */
+                    <div className="space-y-4 -mx-4 px-4">
+                      {/* Recommended for You */}
+                      {(recommendedVideos.length > 0 || videoResults.length > 0) && (
+                        <section className="space-y-3 animate-fade-in-up">
+                          <div className="flex items-center justify-between">
+                            <h4 className="text-base font-bold text-white flex items-center space-x-2">
+                              <Sparkles className="w-4 h-4 text-orange-500" />
+                              <span>Recommended for You</span>
+                            </h4>
+                          </div>
+                          <div className="space-y-3">
+                            {(recommendedVideos.length > 0 ? recommendedVideos : videoResults.slice(0, 5)).map((vid) => (
+                              <VideoCard key={vid.id} vid={vid} isRecommended={true} onPlay={handleVideoPlay} />
+                            ))}
+                          </div>
+                        </section>
                       )}
+
+                      {/* Continue Watching */}
+                      {recentlyPlayed.length > 0 && (
+                        <section className="space-y-3 animate-fade-in-up">
+                          <div className="flex items-center justify-between">
+                            <h4 className="text-base font-bold text-white flex items-center space-x-2">
+                              <Play className="w-4 h-4 text-emerald-500" />
+                              <span>Continue Watching</span>
+                            </h4>
+                          </div>
+                          <div className="space-y-3">
+                            {recentlyPlayed.map((vid) => (
+                              <VideoCard key={vid.id} vid={vid} isRecommended={false} onPlay={handleVideoPlay} />
+                            ))}
+                          </div>
+                        </section>
+                      )}
+
+                      {/* More Videos */}
+                      <section className="space-y-3 animate-fade-in-up">
+                        <div className="flex items-center justify-between">
+                          <h4 className="text-base font-bold text-white flex items-center space-x-2">
+                            <Video className="w-4 h-4 text-slate-400" />
+                            <span>More Videos ({videoResults.length})</span>
+                          </h4>
+                        </div>
+                        <div className="space-y-3">
+                          {videoResults.map((vid) => (
+                            <VideoCard key={vid.id} vid={vid} isRecommended={false} onPlay={handleVideoPlay} />
+                          ))}
+                        </div>
+                      </section>
                     </div>
-                    <div className="overflow-x-auto no-scrollbar pb-4 -mx-4 px-4 snap-x snap-mandatory flex gap-3">
-                      {videoResults.map((vid, idx) => (
-                        <VideoCard key={vid.id} vid={vid} isRecommended={false} playingVideo={playingVideo} setPlayingVideo={setPlayingVideo} videoAnalysis={videoAnalysis} />
-                      ))}
+                  ) : (
+                    /* Desktop: Grid layout */
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 -mx-4 px-4">
+                      {/* Recommended for You */}
+                      {(recommendedVideos.length > 0 || videoResults.length > 0) && (
+                        <section className="col-span-full space-y-3 animate-fade-in-up">
+                          <h4 className="text-base font-bold text-white flex items-center space-x-2">
+                            <Sparkles className="w-4 h-4 text-orange-500" />
+                            <span>Recommended for You</span>
+                          </h4>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                            {(recommendedVideos.length > 0 ? recommendedVideos : videoResults.slice(0, 5)).map((vid) => (
+                              <VideoCard key={vid.id} vid={vid} isRecommended={true} onPlay={handleVideoPlay} />
+                            ))}
+                          </div>
+                        </section>
+                      )}
+
+                      {/* Continue Watching */}
+                      {recentlyPlayed.length > 0 && (
+                        <section className="col-span-full space-y-3 animate-fade-in-up">
+                          <h4 className="text-base font-bold text-white flex items-center space-x-2">
+                            <Play className="w-4 h-4 text-emerald-500" />
+                            <span>Continue Watching</span>
+                          </h4>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                            {recentlyPlayed.map((vid) => (
+                              <VideoCard key={vid.id} vid={vid} isRecommended={false} onPlay={handleVideoPlay} />
+                            ))}
+                          </div>
+                        </section>
+                      )}
+
+                      {/* More Videos */}
+                      <section className="col-span-full space-y-3 animate-fade-in-up">
+                        <h4 className="text-base font-bold text-white flex items-center space-x-2">
+                          <Video className="w-4 h-4 text-slate-400" />
+                          <span>More Videos ({videoResults.length})</span>
+                        </h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                          {videoResults.map((vid) => (
+                            <VideoCard key={vid.id} vid={vid} isRecommended={false} onPlay={handleVideoPlay} />
+                          ))}
+                        </div>
+                      </section>
                     </div>
-                  </section>
+                  )}
+
+                  {/* Ad Banner - After Videos Grid */}
+                  <AdBanner adSlot="3456789012" />
                 </>
+              ) : (
+                <div className="text-center text-slate-500 py-12"><p>No videos found for this topic.</p></div>
               )}
 
-              {/* Ad Banner - After Videos Grid */}
-              <AdBanner adSlot="3456789012" />
-
-              {videoResults.length === 0 ? (
-                <div className="text-center text-slate-500 py-12"><p>No videos found for this topic.</p></div>
-              ) : null}
+              {/* YouTube-style Sticky Video Player */}
+              <VideoPlayer
+                video={nowPlayingVideo}
+                onClose={() => setNowPlayingVideo(null)}
+                onMinimize={() => setIsPlayerMinimized(!isPlayerMinimized)}
+                isMinimized={isPlayerMinimized}
+                recentlyPlayed={recentlyPlayed}
+                onSelectRecent={handleVideoPlay}
+                onClearRecent={() => setRecentlyPlayed([])}
+              />
             </div>
           )}
 
@@ -1551,6 +1567,13 @@ export default function Home() {
                   </div>
                 )}
               </div>
+
+              {/* NCERT Textbooks Section - Compact Version */}
+              <NCERTTextbooks
+                compact={true}
+                searchQuery={searchQuery}
+                examType={examType}
+              />
             </div>
           )}
 
@@ -1847,9 +1870,7 @@ export default function Home() {
                       </div>
                     </div>
                     <div className="p-4 sm:p-6">
-                      <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 overflow-x-auto font-mono text-sm text-slate-300 leading-relaxed whitespace-pre-line max-h-[400px]">
-                        {mindmapData}
-                      </div>
+                      <MindMapTree root={mindmapData.root} />
                       <p className="text-xs text-slate-500 mt-3 text-center">Mind map generated from video transcript analysis + Indian exam patterns</p>
                     </div>
                   </div>
@@ -2249,6 +2270,17 @@ export default function Home() {
                   </div>
                 )}
               </section>
+            </div>
+          )}
+
+          {/* TEXTBOOKS TAB */}
+          {activeTab === 'textbooks' && (
+            <div className="max-w-6xl mx-auto">
+              <NCERTTextbooks
+                compact={false}
+                searchQuery={searchQuery}
+                examType={examType}
+              />
             </div>
           )}
         </div>

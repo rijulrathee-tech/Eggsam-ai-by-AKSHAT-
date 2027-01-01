@@ -7,6 +7,8 @@ interface Flashcard {
   id: string;
   front: string;
   back: string;
+  question: string; // Alias for front
+  answer: string; // Alias for back
   tags: string[];
   difficulty: 'easy' | 'medium' | 'hard';
 }
@@ -74,6 +76,8 @@ Return ONLY the JSON object.`;
         id: String(i + 1),
         front: c.front,
         back: c.back,
+        question: c.front, // Alias for frontend compatibility
+        answer: c.back, // Alias for frontend compatibility
         tags: Array.isArray(c.tags) ? c.tags.filter((t: any) => typeof t === 'string').slice(0, 3) : [],
         difficulty: ['easy', 'medium', 'hard'].includes(c.difficulty) ? c.difficulty : 'medium',
       }));

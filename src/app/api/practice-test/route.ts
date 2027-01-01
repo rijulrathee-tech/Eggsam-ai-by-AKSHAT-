@@ -26,6 +26,8 @@ interface PublicQuestion {
   source: string;
   marks: number;
   importance: 'High' | 'Medium' | 'Critical';
+  correctAnswer?: string; // For MCQ
+  answer?: string; // For non-MCQ
 }
 
 function stripQuestion(q: FullQuestion): PublicQuestion {
@@ -37,7 +39,14 @@ function stripQuestion(q: FullQuestion): PublicQuestion {
     marks: q.marks,
     importance: q.importance,
   };
-  if (q.type === 'mcq') publicQ.options = q.options;
+  if (q.type === 'mcq') {
+    publicQ.options = q.options;
+    // Include correct answer text for MCQ evaluation
+    publicQ.correctAnswer = q.options[q.correctIndex];
+  } else {
+    // Include reference answer for non-MCQ evaluation
+    publicQ.answer = q.answer;
+  }
   return publicQ;
 }
 
