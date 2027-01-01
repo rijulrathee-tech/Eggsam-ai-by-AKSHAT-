@@ -36,7 +36,7 @@ import { SideDrawer } from '@/components/ui/SideDrawer';
 import { VideoPlayer } from '@/components/ui/VideoPlayer';
 import { VideoCard } from '@/components/ui/VideoCard';
 import { NCERTTextbooks } from '@/components/ui/NCERTTextbooks';
-import { MindMapTree } from '@/components/ui/MindMapTree';
+import { GoalTracker } from '@/components/ui/GoalTracker';
 import { cn, formatViews } from '@/lib/utils';
 
 interface WebResult {
@@ -59,12 +59,6 @@ export interface VideoResult {
 }
 
 export type QuestionType = 'mcq' | 'descriptive' | 'short-answer' | 'long-answer' | 'numerical';
-
-export interface MindMapNode {
-  id: string;
-  label: string;
-  children: MindMapNode[];
-}
 
 interface Question {
   id: string;
@@ -125,7 +119,7 @@ const TABS = [
   { id: 'questions', label: 'Questions', icon: HelpCircle, short: 'Qs' },
   { id: 'homework', label: 'Homework', icon: Camera, short: 'HW' },
   { id: 'chat', label: 'AI Tutor', icon: MessageSquare, short: 'Chat' },
-  { id: 'flashcards', label: 'Flashcards', icon: RotateCcw, short: 'Cards' },
+  { id: 'goals', label: 'Goals', icon: Target, short: 'Goals' },
   { id: 'textbooks', label: 'Textbooks', icon: BookOpen, short: 'Books' },
 ] as const;
 
@@ -164,18 +158,10 @@ function getImportanceColor(imp: string) {
 
 // Feature components for the new Netflix-style UI
 const FeatureComponents = () => {
-  const [practiceTests, setPracticeTests] = useState<any[]>([]);
-  const [flashcards, setFlashcards] = useState<any[]>([]);
-  const [mindmapData, setMindmapData] = useState<{ root: MindMapNode; topic: string } | null>(null);
   const [quickAIHelpMode, setQuickAIHelpMode] = useState<string>('teach');
   const [quickAIHelpResult, setQuickAIHelpResult] = useState<string>('');
   const [quickAIHelpLoading, setQuickAIHelpLoading] = useState(false);
   const [recommendedVideos, setRecommendedVideos] = useState<VideoResult[]>([]);
-  const [currentPracticeTest, setCurrentPracticeTest] = useState<number>(0);
-  const [practiceTestAnswers, setPracticeTestAnswers] = useState<Record<string, string>>({});
-  const [practiceTestSubmitted, setPracticeTestSubmitted] = useState(false);
-  const [flashcardIndex, setFlashcardIndex] = useState(0);
-  const [showFlashcardAnswer, setShowFlashcardAnswer] = useState(false);
   const [homeworkSolution, setHomeworkSolution] = useState('');
   const [homeworkLoading, setHomeworkLoading] = useState(false);
   const [homeworkError, setHomeworkError] = useState('');
@@ -254,26 +240,25 @@ export default function Home() {
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
 
   // NEW FEATURE STATES
-  const [practiceTests, setPracticeTests] = useState<any[]>([]);
-  const [currentPracticeTest, setCurrentPracticeTest] = useState<number>(0);
-  const [practiceTestAnswers, setPracticeTestAnswers] = useState<Record<string, string>>({});
-  const [practiceTestSubmitted, setPracticeTestSubmitted] = useState(false);
-  const [practiceTestScore, setPracticeTestScore] = useState<number | null>(null);
-  const [practiceTestGenerating, setPracticeTestGenerating] = useState(false);
-
-  const [flashcards, setFlashcards] = useState<any[]>([]);
-  const [flashcardIndex, setFlashcardIndex] = useState(0);
-  const [showFlashcardAnswer, setShowFlashcardAnswer] = useState(false);
-  const [flashcardsGenerating, setFlashcardsGenerating] = useState(false);
-
-  const [mindmapData, setMindmapData] = useState<{ root: MindMapNode; topic: string } | null>(null);
-  const [mindmapGenerating, setMindmapGenerating] = useState(false);
-
   const [quickAIHelpMode, setQuickAIHelpMode] = useState<string>('teach');
   const [quickAIHelpResult, setQuickAIHelpResult] = useState<string>('');
   const [quickAIHelpLoading, setQuickAIHelpLoading] = useState(false);
 
   const [recommendedVideos, setRecommendedVideos] = useState<VideoResult[]>([]);
+
+  // Goal Tracker state
+  const [goals, setGoals] = useState<Array<{
+    id: string;
+    title: string;
+    description: string;
+    targetHours: number;
+    completedHours: number;
+    category: 'daily' | 'weekly' | 'monthly';
+    createdAt: Date;
+    completed: boolean;
+  }>>([]);
+  const [currentStreak, setCurrentStreak] = useState(0);
+  const [totalStudyHours, setTotalStudyHours] = useState(0);
 
   // Video Player state (YouTube-style sticky player)
   const [nowPlayingVideo, setNowPlayingVideo] = useState<VideoResult | null>(null);
@@ -385,17 +370,9 @@ export default function Home() {
     setVideoAnalysis(null);
     setShowMobileMenu(false);
     // Reset new feature states
-    setPracticeTests([]);
-    setFlashcards([]);
-    setMindmapData(null);
     setQuickAIHelpResult('');
     setRecommendedVideos([]);
-    setCurrentPracticeTest(0);
-    setPracticeTestAnswers({});
-    setPracticeTestSubmitted(false);
-    setPracticeTestScore(null);
-    setFlashcardIndex(0);
-    setShowFlashcardAnswer(false);
+    setGoals([]);
 
     try {
       const searchResp = await fetch(`/api/search?topic=${encodeURIComponent(t)}&examType=${encodeURIComponent(examType)}`);
@@ -767,99 +744,6 @@ export default function Home() {
 
   // ===== NEW FEATURE HANDLERS =====
 
-  // Generate Practice Test
-  const generatePracticeTest = async () => {
-    if (!searchQuery.trim()) return;
-    setPracticeTestGenerating(true);
-    try {
-      const resp = await fetch('/api/practice-test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topic: searchQuery, examType, questionCount: 10 }),
-      });
-      const data = await resp.json();
-      if (data.questions) {
-        setPracticeTests(data.questions);
-        setCurrentPracticeTest(0);
-        setPracticeTestAnswers({});
-        setPracticeTestSubmitted(false);
-        setPracticeTestScore(null);
-      }
-    } catch (e) {
-      console.error('Practice test generation error:', e);
-    } finally {
-      setPracticeTestGenerating(false);
-    }
-  };
-
-  // Handle Practice Test Answer
-  const handlePracticeTestAnswer = (qid: string, answer: string) => {
-    setPracticeTestAnswers(prev => ({ ...prev, [qid]: answer }));
-  };
-
-  // Submit Practice Test
-  const submitPracticeTest = async () => {
-    if (!practiceTests.length) return;
-    let score = 0;
-    for (const q of practiceTests) {
-      const userAns = practiceTestAnswers[q.id];
-      if (q.type === 'mcq') {
-        if (userAns === q.correctAnswer) score += q.marks;
-      } else {
-        // For non-MCQ, we'll do a simple check - in real app could use AI grading
-        if (userAns && userAns.trim().toLowerCase() === q.answer?.trim().toLowerCase()) {
-          score += q.marks;
-        }
-      }
-    }
-    setPracticeTestScore(score);
-    setPracticeTestSubmitted(true);
-  };
-
-  // Generate Flashcards
-  const generateFlashcards = async () => {
-    if (!searchQuery.trim()) return;
-    setFlashcardsGenerating(true);
-    try {
-      const resp = await fetch('/api/flashcards', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topic: searchQuery, examType, count: 20 }),
-      });
-      const data = await resp.json();
-      if (data.flashcards) {
-        setFlashcards(data.flashcards);
-        setFlashcardIndex(0);
-        setShowFlashcardAnswer(false);
-      }
-    } catch (e) {
-      console.error('Flashcards generation error:', e);
-    } finally {
-      setFlashcardsGenerating(false);
-    }
-  };
-
-  // Generate Mind Map
-  const generateMindmap = async () => {
-    if (!searchQuery.trim()) return;
-    setMindmapGenerating(true);
-    try {
-      const resp = await fetch('/api/mindmap', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ topic: searchQuery, examType }),
-      });
-      const data = await resp.json();
-      if (data.mindmap) {
-        setMindmapData(data.mindmap);
-      }
-    } catch (e) {
-      console.error('Mind map generation error:', e);
-    } finally {
-      setMindmapGenerating(false);
-    }
-  };
-
   // Handle Video Play - sets nowPlayingVideo and adds to recentlyPlayed
   const handleVideoPlay = (video: VideoResult) => {
     setNowPlayingVideo(video);
@@ -869,6 +753,44 @@ export default function Home() {
       const filtered = prev.filter(v => v.id !== video.id);
       return [video, ...filtered].slice(0, 20); // Keep last 20
     });
+  };
+
+  // Goal Tracker functions
+  const addGoal = (title: string, description: string, targetHours: number, category: 'daily' | 'weekly' | 'monthly') => {
+    const newGoal = {
+      id: Date.now().toString(),
+      title,
+      description,
+      targetHours,
+      completedHours: 0,
+      category,
+      createdAt: new Date(),
+      completed: false,
+    };
+    setGoals(prev => [...prev, newGoal]);
+  };
+
+  const updateGoalProgress = (goalId: string, hours: number) => {
+    setGoals(prev => prev.map(goal => {
+      if (goal.id !== goalId) return goal;
+      const newCompletedHours = Math.min(goal.completedHours + hours, goal.targetHours);
+      return {
+        ...goal,
+        completedHours: newCompletedHours,
+        completed: newCompletedHours >= goal.targetHours,
+      };
+    }));
+  };
+
+  const deleteGoal = (goalId: string) => {
+    setGoals(prev => prev.filter(goal => goal.id !== goalId));
+  };
+
+  const toggleGoalComplete = (goalId: string) => {
+    setGoals(prev => prev.map(goal => {
+      if (goal.id !== goalId) return goal;
+      return { ...goal, completed: !goal.completed };
+    }));
   };
 
   // Quick AI Help
@@ -1651,241 +1573,6 @@ export default function Home() {
               {/* Ad Banner */}
               <AdBanner adSlot="4567890123" />
 
-              {/* Practice Tests */}
-              <section className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <Trophy className="w-5 h-5 text-emerald-500 fill-emerald-500" />
-                    <h3 className="text-lg font-bold text-white md:text-xl">Practice Tests</h3>
-                  </div>
-                  <button onClick={generatePracticeTest} disabled={practiceTestGenerating} className="bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/30 px-4 py-2 rounded-lg text-xs font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1">
-                    {practiceTestGenerating ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-                    {practiceTests.length ? 'Generate New Test' : 'Generate Practice Test'}
-                  </button>
-                </div>
-
-                {practiceTests.length > 0 ? (
-                  <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-                    {/* Test Header */}
-                    <div className="p-4 border-b border-slate-800 bg-slate-950/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center text-emerald-400">
-                          <Trophy className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h4 className="font-semibold text-white">Timed Practice Test</h4>
-                          <p className="text-xs text-slate-400">{practiceTests.length} Questions • {practiceTests.reduce((sum, q) => sum + q.marks, 0)} Marks Total</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center space-x-2 text-sm">
-                        <span className="text-slate-400">Question</span>
-                        <span className="font-bold text-white">{currentPracticeTest + 1}</span>
-                        <span className="text-slate-500">/</span>
-                        <span className="font-bold text-white">{practiceTests.length}</span>
-                        {practiceTestScore !== null && (
-                          <span className="ml-4 px-3 py-1 bg-emerald-500/20 text-emerald-300 rounded-full text-xs font-bold">
-                            Score: {practiceTestScore}/{practiceTests.reduce((sum, q) => sum + q.marks, 0)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Question Display */}
-                    <div className="p-4 sm:p-6">
-                      {(() => {
-                        const q = practiceTests[currentPracticeTest];
-                        const userAns = practiceTestAnswers[q.id];
-                        const isSubmitted = practiceTestSubmitted;
-
-                        return (
-                          <div className="space-y-4 animate-fade-in">
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <span className="text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold">
-                                {q.marks} Marks ({q.importance} Importance)
-                              </span>
-                              <span className={cn('text-xs px-2.5 py-1 rounded-full font-semibold border', getTypeBadgeColor(q.type))}>
-                                {q.type}
-                              </span>
-                            </div>
-                            <h5 className="font-semibold text-white text-base">{q.question}</h5>
-
-                            {q.type === 'mcq' && (
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
-                                {q.options?.map((opt: string, i: number) => {
-                                  const isSelected = userAns === opt;
-                                  const isCorrect = isSubmitted && opt === q.correctAnswer;
-                                  const isWrong = isSubmitted && isSelected && opt !== q.correctAnswer;
-                                  return (
-                                    <div
-                                      key={i}
-                                      onClick={() => !isSubmitted && handlePracticeTestAnswer(q.id, opt)}
-                                      className={cn('cursor-pointer px-3 py-3 rounded-lg text-sm transition border', isSubmitted
-                                        ? (isCorrect ? 'bg-emerald-500/20 border-emerald-400 text-emerald-300' : isWrong ? 'bg-red-500/20 border-red-400 text-red-300' : 'bg-slate-800/60 border-slate-700/60 text-slate-300')
-                                        : (isSelected ? 'bg-orange-500/20 border-orange-400 text-white' : 'bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-orange-500/50 hover:text-orange-300'))}
-                                    >
-                                      {opt}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
-
-                            {q.type !== 'mcq' && (
-                              <div className="pt-2">
-                                <textarea
-                                  value={userAns || ''}
-                                  onChange={e => !isSubmitted && handlePracticeTestAnswer(q.id, e.target.value)}
-                                  placeholder={q.type === 'numerical' ? 'e.g. 0.45 A' : 'Write your answer here...'}
-                                  rows={q.type === 'long-answer' || q.type === 'descriptive' ? 4 : 2}
-                                  disabled={isSubmitted}
-                                  className="w-full min-h-[80px] bg-slate-800/60 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-orange-500 transition disabled:opacity-50"
-                                />
-                                <p className="text-[10px] text-slate-500 mt-1">
-                                  {q.type === 'numerical'
-                                    ? 'Include units (e.g. 0.45 A).'
-                                    : 'Type your answer, then submit.'}
-                                </p>
-                              </div>
-                            )}
-
-                            {!isSubmitted && (
-                              <button
-                                onClick={currentPracticeTest === practiceTests.length - 1 ? submitPracticeTest : () => setCurrentPracticeTest(i => i + 1)}
-                                disabled={q.type === 'mcq' ? !userAns : !userAns}
-                                className="bg-orange-500/20 text-orange-300 hover:bg-orange-500/30 px-4 py-2 rounded-lg border border-orange-500/30 text-sm font-medium transition disabled:opacity-40 disabled:cursor-not-allowed w-full sm:w-auto"
-                              >
-                                {currentPracticeTest === practiceTests.length - 1 ? 'Submit Test' : 'Next Question'}
-                              </button>
-                            )}
-
-                            {isSubmitted && (
-                              <div className={cn('bg-slate-950 p-4 rounded-lg border mt-3 text-xs space-y-2', userAns === q.correctAnswer || (q.type !== 'mcq' && userAns?.trim().toLowerCase() === q.answer?.trim().toLowerCase()) ? 'border-emerald-500/40' : 'border-amber-500/40')}>
-                                <div className="flex flex-wrap items-center gap-2">
-                                  {(q.type === 'mcq' && userAns === q.correctAnswer) || (q.type !== 'mcq' && userAns?.trim().toLowerCase() === q.answer?.trim().toLowerCase()) ? (
-                                    <span className="font-semibold text-emerald-400">✓ Correct! +{q.marks} marks</span>
-                                  ) : (
-                                    <span className="font-semibold text-red-400">✗ Not correct</span>
-                                  )}
-                                  {userAns && (
-                                    <span className="text-slate-400">Your answer: {userAns}</span>
-                                  )}
-                                </div>
-                                {q.type === 'mcq' && q.correctAnswer && (
-                                  <div className="text-slate-300">
-                                    <span className="text-emerald-400 font-semibold text-xs block">Correct option:</span>
-                                    {q.correctAnswer}
-                                  </div>
-                                )}
-                                {q.type !== 'mcq' && q.answer && (
-                                  <div className="text-slate-300">
-                                    <span className="text-blue-400 font-semibold text-xs block">Reference answer:</span>
-                                    <div className="prose prose-invert prose-sm max-w-none mt-1">
-                                      <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
-                                        {q.answer}
-                                      </ReactMarkdown>
-                                    </div>
-                                  </div>
-                                )}
-                                {q.explanation && (
-                                  <div className="prose prose-invert prose-sm max-w-none mt-2 text-slate-400">
-                                    <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
-                                      {q.explanation}
-                                    </ReactMarkdown>
-                                  </div>
-                                )}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()}
-                    </div>
-
-                    {/* Navigation */}
-                    <div className="p-4 border-t border-slate-800 bg-slate-950/50 flex items-center justify-between">
-                      <button
-                        onClick={() => setCurrentPracticeTest(i => Math.max(0, i - 1))}
-                        disabled={currentPracticeTest === 0}
-                        className="text-slate-400 hover:text-white disabled:opacity-30 text-sm font-medium flex items-center space-x-1"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                        <span>Previous</span>
-                      </button>
-                      <div className="flex items-center space-x-1">
-                        {practiceTests.map((_, i) => (
-                          <button
-                            key={i}
-                            onClick={() => { setCurrentPracticeTest(i); setShowFlashcardAnswer(false); }}
-                            className={cn('w-2 h-2 rounded-full transition', i === currentPracticeTest
-                              ? 'bg-orange-500 w-6'
-                              : 'bg-slate-600 hover:bg-slate-400')}
-                          />
-                        ))}
-                      </div>
-                      <button
-                        onClick={() => setCurrentPracticeTest(i => Math.min(practiceTests.length - 1, i + 1))}
-                        disabled={currentPracticeTest >= practiceTests.length - 1}
-                        className="text-slate-400 hover:text-white disabled:opacity-30 text-sm font-medium flex items-center space-x-1"
-                      >
-                        <span>Next</span>
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="bg-slate-900/40 border border-slate-800/60 rounded-2xl p-8 text-center">
-                    <Trophy className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-                    <p className="text-slate-400 mb-4">No practice test generated yet.</p>
-                    <button onClick={generatePracticeTest} disabled={practiceTestGenerating} className="bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 border border-emerald-500/30 px-6 py-2.5 rounded-lg text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2 mx-auto">
-                      {practiceTestGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trophy className="w-4 h-4" />}
-                      <span>Generate Practice Test</span>
-                    </button>
-                  </div>
-                )}
-              </section>
-
-              {/* Mind Maps */}
-              <section className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <Share2 className="w-5 h-5 text-teal-500 fill-teal-500" />
-                    <h3 className="text-lg font-bold text-white md:text-xl">Mind Maps</h3>
-                  </div>
-                  <button onClick={generateMindmap} disabled={mindmapGenerating} className="bg-teal-500/20 text-teal-300 hover:bg-teal-500/30 border border-teal-500/30 px-4 py-2 rounded-lg text-xs font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1">
-                    {mindmapGenerating ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-                    {mindmapData ? 'Regenerate' : 'Generate Mind Map'}
-                  </button>
-                </div>
-
-                {mindmapData ? (
-                  <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-                    <div className="p-4 border-b border-slate-800 bg-slate-950/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-10 h-10 rounded-xl bg-teal-500/20 flex items-center justify-center text-teal-400">
-                          <Share2 className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h4 className="font-semibold text-white">Visual Mind Map</h4>
-                          <p className="text-xs text-slate-400">Hierarchical concept visualization</p>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="p-4 sm:p-6">
-                      <MindMapTree root={mindmapData.root} />
-                      <p className="text-xs text-slate-500 mt-3 text-center">Mind map generated from video transcript analysis + Indian exam patterns</p>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="bg-slate-900/40 border border-slate-800/60 rounded-2xl p-8 text-center">
-                    <Share2 className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-                    <p className="text-slate-400 mb-4">No mind map generated yet.</p>
-                    <button onClick={generateMindmap} disabled={mindmapGenerating} className="bg-teal-500/20 text-teal-300 hover:bg-teal-500/30 border border-teal-500/30 px-6 py-2.5 rounded-lg text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2 mx-auto">
-                      {mindmapGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Share2 className="w-4 h-4" />}
-                      <span>Generate Mind Map</span>
-                    </button>
-                  </div>
-                )}
-              </section>
-
               {/* Regular PYQ Questions (existing) */}
               <section className="space-y-4">
                 <div className="flex items-center justify-between">
@@ -2162,115 +1849,17 @@ export default function Home() {
             </div>
           )}
 
-          {/* FLASHCARDS TAB */}
-          {activeTab === 'flashcards' && (
-            <div className="space-y-6 max-w-4xl mx-auto">
-              <section className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <RotateCcw className="w-5 h-5 text-pink-500 fill-pink-500" />
-                    <h3 className="text-lg font-bold text-white md:text-xl">Flashcards</h3>
-                  </div>
-                  <button onClick={generateFlashcards} disabled={flashcardsGenerating} className="bg-pink-500/20 text-pink-300 hover:bg-pink-500/30 border border-pink-500/30 px-4 py-2 rounded-lg text-xs font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1">
-                    {flashcardsGenerating ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-                    {flashcards.length ? 'New Deck' : 'Generate Flashcards'}
-                  </button>
-                </div>
-
-                {flashcards.length > 0 ? (
-                  <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-                    <div className="p-4 border-b border-slate-800 bg-slate-950/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-10 h-10 rounded-xl bg-pink-500/20 flex items-center justify-center text-pink-400">
-                          <RotateCcw className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h4 className="font-semibold text-white">Spaced Repetition Deck</h4>
-                          <p className="text-xs text-slate-400">{flashcards.length} Cards • Tap to flip</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center space-x-2 text-sm">
-                        <span className="text-slate-400">Card</span>
-                        <span className="font-bold text-white">{flashcardIndex + 1}</span>
-                        <span className="text-slate-500">/</span>
-                        <span className="font-bold text-white">{flashcards.length}</span>
-                      </div>
-                    </div>
-
-                    <div className="p-4 sm:p-8 flex items-center justify-center min-h-[300px]">
-                      <div
-                        className={cn('relative w-full max-w-md perspective-1000 cursor-pointer', showFlashcardAnswer && 'rotate-y-180')}
-                        onClick={() => setShowFlashcardAnswer(!showFlashcardAnswer)}
-                        style={{ transformStyle: 'preserve-3d', transition: 'transform 0.6s' }}
-                      >
-                        {/* Front */}
-                        <div className="absolute w-full h-full backface-hidden bg-slate-800/60 border border-slate-700 rounded-2xl p-6 flex items-center justify-center">
-                          <div className="text-center">
-                            <div className="w-12 h-12 rounded-xl bg-pink-500/20 flex items-center justify-center mx-auto mb-4">
-                              <RotateCcw className="w-6 h-6 text-pink-400" />
-                            </div>
-                            <p className="text-lg font-semibold text-white leading-relaxed">{flashcards[flashcardIndex].question}</p>
-                            <p className="text-xs text-slate-500 mt-4">Tap to reveal answer</p>
-                          </div>
-                        </div>
-
-                        {/* Back */}
-                        <div className="absolute w-full h-full backface-hidden bg-slate-800/60 border border-slate-700 rounded-2xl p-6 flex items-center justify-center rotate-y-180">
-                          <div className="text-center">
-                            <div className="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center mx-auto mb-4">
-                              <CheckCircle className="w-6 h-6 text-emerald-400" />
-                            </div>
-                            <div className="prose prose-invert prose-sm max-w-none text-slate-300 text-sm leading-relaxed">
-                              <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
-                                {flashcards[flashcardIndex].answer}
-                              </ReactMarkdown>
-                            </div>
-                            <p className="text-xs text-slate-500 mt-4">Tap to go back</p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Navigation Controls */}
-                    <div className="p-4 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
-                      <div className="flex items-center space-x-2">
-                        <button
-                          onClick={() => setFlashcardIndex(i => Math.max(0, i - 1))}
-                          disabled={flashcardIndex === 0}
-                          className="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 hover:text-white hover:border-orange-500/50 transition disabled:opacity-30 disabled:cursor-not-allowed"
-                          aria-label="Previous card"
-                        >
-                          <ChevronLeft className="w-5 h-5" />
-                        </button>
-                        <button
-                          onClick={() => setFlashcardIndex(i => Math.min(flashcards.length - 1, i + 1))}
-                          disabled={flashcardIndex >= flashcards.length - 1}
-                          className="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 hover:text-white hover:border-orange-500/50 transition disabled:opacity-30 disabled:cursor-not-allowed"
-                          aria-label="Next card"
-                        >
-                          <ChevronRight className="w-5 h-5" />
-                        </button>
-                      </div>
-                      <button
-                        onClick={() => setShowFlashcardAnswer(!showFlashcardAnswer)}
-                        className="flex-1 sm:w-auto bg-pink-500/20 text-pink-300 hover:bg-pink-500/30 border border-pink-500/30 px-4 py-2 rounded-lg text-sm font-medium transition"
-                      >
-                        {showFlashcardAnswer ? '👈 Back to Question' : '👁️ Reveal Answer'}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="bg-slate-900/40 border border-slate-800/60 rounded-2xl p-8 text-center">
-                    <RotateCcw className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-                    <p className="text-slate-400 mb-4">No flashcards generated yet.</p>
-                    <button onClick={generateFlashcards} disabled={flashcardsGenerating} className="bg-pink-500/20 text-pink-300 hover:bg-pink-500/30 border border-pink-500/30 px-6 py-2.5 rounded-lg text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2 mx-auto">
-                      {flashcardsGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
-                      <span>Generate Flashcards</span>
-                    </button>
-                  </div>
-                )}
-              </section>
-            </div>
+          {/* GOALS TAB */}
+          {activeTab === 'goals' && (
+            <GoalTracker
+              goals={goals}
+              currentStreak={currentStreak}
+              totalStudyHours={totalStudyHours}
+              onAddGoal={addGoal}
+              onUpdateProgress={updateGoalProgress}
+              onDeleteGoal={deleteGoal}
+              onToggleComplete={toggleGoalComplete}
+            />
           )}
 
           {/* TEXTBOOKS TAB */}

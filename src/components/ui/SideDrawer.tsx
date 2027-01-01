@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef } from 'react';
-import { X, Home, Video, FileText, HelpCircle, MessageSquare, RotateCcw, LayoutGrid, BookOpen } from 'lucide-react';
+import { X, Home, Video, FileText, HelpCircle, MessageSquare, LayoutGrid, BookOpen, Target } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export type TabId = 'overview' | 'videos' | 'notes' | 'questions' | 'homework' | 'chat' | 'flashcards' | 'textbooks';
+export type TabId = 'overview' | 'videos' | 'notes' | 'questions' | 'homework' | 'chat' | 'goals' | 'textbooks';
 
 interface SideDrawerProps {
   isOpen: boolean;
@@ -20,7 +20,7 @@ const SIDE_DRAWER_TABS: { id: TabId; label: string; icon: React.ElementType }[] 
   { id: 'questions', label: 'Questions', icon: HelpCircle },
   { id: 'homework', label: 'Homework', icon: LayoutGrid },
   { id: 'chat', label: 'AI Tutor', icon: MessageSquare },
-  { id: 'flashcards', label: 'Flashcards', icon: RotateCcw },
+  { id: 'goals', label: 'Goals', icon: Target },
   { id: 'textbooks', label: 'Textbooks', icon: BookOpen },
 ];
 
