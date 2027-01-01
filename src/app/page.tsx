@@ -32,6 +32,8 @@ import {
   Flag, GraduationCap, Cpu, Tv, BookMarked, Layers as LayersIcon, Sparkle, TestTube, Trophy, Flame, TrendingUp, BarChart3, Compass,
   SlidersHorizontal, Calculator, Calendar
 } from 'lucide-react';
+import { SideDrawer } from '@/components/ui/SideDrawer';
+import { cn } from '@/lib/utils';
 
 interface WebResult {
   title: string;
@@ -110,6 +112,7 @@ const TABS = [
   { id: 'questions', label: 'Questions', icon: HelpCircle, short: 'Qs' },
   { id: 'homework', label: 'Homework', icon: Camera, short: 'HW' },
   { id: 'chat', label: 'AI Tutor', icon: MessageSquare, short: 'Chat' },
+  { id: 'flashcards', label: 'Flashcards', icon: RotateCcw, short: 'Cards' },
 ] as const;
 
 type TabId = typeof TABS[number]['id'];
@@ -120,10 +123,6 @@ const EXAM_TYPES = [
   { value: 'UPSC Civil Services', label: 'UPSC Civil Services' },
   { value: 'GATE / PSU', label: 'GATE / Engineering' },
 ] as const;
-
-function cn(...classes: (string | undefined | null | false)[]) {
-  return classes.filter(Boolean).join(' ');
-}
 
 function formatDuration(d: string) {
   return d || '—';
@@ -152,6 +151,63 @@ function getImportanceColor(imp: string) {
     default: return 'bg-slate-800/60 border-slate-700/60 text-slate-300';
   }
 }
+
+// Video Card Component for Netflix-style recommendation rows
+interface VideoCardProps {
+  vid: VideoResult;
+  isRecommended: boolean;
+  playingVideo: string | null;
+  setPlayingVideo: (id: string | null) => void;
+  videoAnalysis: {
+    video: { id: string; title: string; channel: string; url: string } | null;
+  } | null;
+}
+
+const VideoCard: React.FC<VideoCardProps> = ({ vid, isRecommended, playingVideo, setPlayingVideo, videoAnalysis }) => (
+  <div className="snap-center w-[80%] sm:w-[70%] md:w-[60%] lg:w-[300px] flex-shrink-0">
+    <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden hover:border-orange-500/50 transition flex flex-col">
+      <div className="relative aspect-video bg-slate-800 flex items-center justify-center">
+        <img src={vid.thumbnail} alt={vid.title} className="w-full h-full object-cover opacity-80" loading="lazy" />
+        <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+          <div className="w-12 h-12 rounded-full bg-orange-500 flex items-center justify-center text-white shadow-lg">
+            <Play className="w-5 h-5 fill-white ml-0.5" />
+          </div>
+        </div>
+        <span className="absolute bottom-2 right-2 bg-black/80 text-xs px-2 py-0.5 rounded text-white font-medium">{formatDuration(vid.duration)}</span>
+        {videoAnalysis?.video?.id === vid.id && (
+          <span className="absolute top-2 left-2 bg-orange-500 text-white text-xs px-2 py-0.5 rounded font-medium animate-pulse-glow">AI Analyzed</span>
+        )}
+        {isRecommended && (
+          <span className="absolute top-2 right-2 bg-emerald-500 text-white text-xs px-2 py-0.5 rounded font-medium">Recommended</span>
+        )}
+      </div>
+      <div className="p-4 flex-1 flex flex-col justify-between">
+        <div>
+          <span className="text-xs text-orange-400 font-medium">{vid.channelTitle}</span>
+          <h5 className="font-semibold text-white text-sm mt-1 line-clamp-2">{vid.title}</h5>
+        </div>
+        <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+          <span>{formatViews(vid.views)}</span>
+          <span className="text-emerald-400 font-medium">Relevance: {vid.relevanceScore}%</span>
+        </div>
+      </div>
+      <div className="mt-3 p-3 bg-slate-950 rounded-xl border border-slate-700">
+        <div className="flex items-center space-x-2 text-xs text-slate-400">
+          <span>Watch in-page:</span>
+          <button onClick={() => setPlayingVideo(playingVideo === vid.id ? null : vid.id)} className="text-orange-400 hover:text-orange-300 underline cursor-pointer font-medium">
+            {playingVideo === vid.id ? '❌ Close Player' : '▶️ Watch In-Page'}
+          </button>
+        </div>
+        {playingVideo === vid.id && (
+          <div className="mt-2 rounded-lg overflow-hidden bg-black animate-fade-in">
+            <iframe src={`${vid.embedUrl}&autoplay=1`} title={vid.title} className="w-full aspect-video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
+          </div>
+        )}
+        <small className="text-orange-400/60 block mt-1">Video plays inside this page — you never leave Akshsam AI</small>
+      </div>
+    </div>
+  </div>
+);
 
 // Feature components for the new Netflix-style UI
 const FeatureComponents = () => {
@@ -265,6 +321,9 @@ export default function Home() {
   const [quickAIHelpLoading, setQuickAIHelpLoading] = useState(false);
 
   const [recommendedVideos, setRecommendedVideos] = useState<VideoResult[]>([]);
+
+  // Side drawer state
+  const [showSideDrawer, setShowSideDrawer] = useState(false);
 
   // Check online status
   useEffect(() => {
@@ -1217,9 +1276,21 @@ export default function Home() {
               <p className="text-xs text-slate-400 truncate">Targeting {examType} • Analyzed top YouTube videos &amp; web sources</p>
             </div>
           </div>
-          <button onClick={() => setHasSearched(false)} className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-lg border border-slate-700 transition whitespace-nowrap">
-            Search Another Topic
-          </button>
+          <div className="flex items-center space-x-2">
+            {/* Menu button for side drawer - mobile only */}
+            {isMobile && (
+              <button
+                onClick={() => setShowSideDrawer(true)}
+                className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-300 hover:text-white transition"
+                aria-label="Open navigation menu"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+            )}
+            <button onClick={() => setHasSearched(false)} className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-lg border border-slate-700 transition whitespace-nowrap">
+              Search Another Topic
+            </button>
+          </div>
         </div>
 
         {/* Desktop Tabs */}
@@ -1242,63 +1313,14 @@ export default function Home() {
           </div>
         )}
 
-        {/* Floating Pill Bottom Navigation - Mobile */}
+        {/* Side Drawer for Mobile Navigation */}
         {isMobile && (
-          <>
-            {/* Portrait Bottom Navigation */}
-            <nav className="md:hidden fixed bottom-4 left-4 right-4 bg-[#131826] border border-[#1F273B] h-16 rounded-[28px] shadow-2xl z-50 flex items-center justify-around px-1 landscape-nav-hide" id="searched-bottom-nav">
-              {MOBILE_TABS.map((item) => {
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => setActiveTab(item.id as TabId)}
-                    className={cn(
-                      'relative flex flex-col items-center space-y-1 py-2 px-3 rounded-[20px] transition-all duration-300 active:scale-90 cursor-pointer min-w-[60px]',
-                      isActive
-                        ? 'bg-gradient-to-t from-[#FF9500]/30 to-[#FF9500]/10 text-[#FF9500] border border-[#FF9500]/30 shadow-lg shadow-[#FF9500]/20'
-                        : 'text-slate-500 hover:text-slate-300'
-                    )}
-                  >
-                    <div className="relative">
-                      <item.icon className={cn('w-5 h-5 md:w-6 md:h-6 nav-icon', isActive ? 'text-[#FF9500]' : '')} />
-                      {isActive && (
-                        <span className="absolute -top-1 -right-1 w-2 h-2 bg-[#FF9500] rounded-full nav-indicator" />
-                      )}
-                    </div>
-                    <span className="text-[10px] font-bold leading-none nav-label">{item.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-
-            {/* Landscape Compact Bottom Navigation */}
-            <nav className="md:hidden fixed bottom-2 left-4 right-4 bg-[#131826] border border-[#1F273B] h-12 rounded-[20px] shadow-2xl z-50 flex items-center justify-around px-1 landscape-nav-compact hidden" id="searched-bottom-nav-landscape">
-              {MOBILE_TABS.map((item) => {
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={`landscape-${item.id}`}
-                    onClick={() => setActiveTab(item.id as TabId)}
-                    className={cn(
-                      'relative flex flex-col items-center space-y-0.5 py-1 px-2 rounded-[16px] transition-all duration-300 active:scale-90 cursor-pointer min-w-[50px]',
-                      isActive
-                        ? 'bg-gradient-to-t from-[#FF9500]/30 to-[#FF9500]/10 text-[#FF9500] border border-[#FF9500]/30 shadow-lg shadow-[#FF9500]/20'
-                        : 'text-slate-500 hover:text-slate-300'
-                    )}
-                  >
-                    <div className="relative">
-                      <item.icon className={cn('nav-icon', isActive ? 'text-[#FF9500]' : '')} />
-                      {isActive && (
-                        <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-[#FF9500] rounded-full nav-indicator" />
-                      )}
-                    </div>
-                    <span className="nav-label">{item.label}</span>
-                  </button>
-                );
-              })}
-            </nav>
-          </>
+          <SideDrawer
+            isOpen={showSideDrawer}
+            onClose={() => setShowSideDrawer(false)}
+            activeTab={activeTab}
+            onTabSelect={setActiveTab}
+          />
         )}
 
         {/* Tab Contents */}
@@ -1379,60 +1401,72 @@ export default function Home() {
                 )}
               </div>
 
-              {videoResults.length > 0 ? (
+              {/* Netflix-style Recommendation Rows */}
+              {videoResults.length > 0 && (
                 <>
-                <div className={cn('space-y-4', isMobile ? 'overflow-x-auto pb-4 snap-x snap-mandatory flex' : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6')}>
-                  {videoResults.map((vid, idx) => (
-                    <div
-                      key={vid.id}
-                      className={cn('bg-slate-900 border border-slate-800 rounded-xl overflow-hidden hover:border-orange-500/50 transition flex flex-col', isMobile ? 'snap-center w-[85%] sm:w-[90%] md:w-[300px] flex-shrink-0' : '')}
-                    >
-                      <div className="relative aspect-video bg-slate-800 flex items-center justify-center">
-                        <img src={vid.thumbnail} alt={vid.title} className="w-full h-full object-cover opacity-80" loading="lazy" />
-                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                          <div className="w-12 h-12 rounded-full bg-orange-500 flex items-center justify-center text-white shadow-lg">
-                            <Play className="w-5 h-5 fill-white ml-0.5" />
-                          </div>
-                        </div>
-                        <span className="absolute bottom-2 right-2 bg-black/80 text-xs px-2 py-0.5 rounded text-white font-medium">{formatDuration(vid.duration)}</span>
-                        {videoAnalysis?.video?.id === vid.id && (
-                          <span className="absolute top-2 left-2 bg-orange-500 text-white text-xs px-2 py-0.5 rounded font-medium animate-pulse-glow">AI Analyzed</span>
+                  {/* Recommended for You Row */}
+                  {(recommendedVideos.length > 0 || videoResults.length > 0) && (
+                    <section className="space-y-3 animate-fade-in-up">
+                      <div className="flex items-center justify-between px-1">
+                        <h4 className="text-base font-bold text-white flex items-center space-x-2">
+                          <Sparkles className="w-4 h-4 text-orange-500" />
+                          <span>Recommended for You</span>
+                        </h4>
+                        {isMobile && (
+                          <span className="text-xs text-slate-500">Swipe →</span>
                         )}
                       </div>
-                      <div className="p-4 flex-1 flex flex-col justify-between">
-                        <div>
-                          <span className="text-xs text-orange-400 font-medium">{vid.channelTitle}</span>
-                          <h5 className="font-semibold text-white text-sm mt-1 line-clamp-2">{vid.title}</h5>
-                        </div>
-                        <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-                          <span>{formatViews(vid.views)}</span>
-                          <span className="text-emerald-400 font-medium">Relevance: {vid.relevanceScore}%</span>
-                        </div>
+                      <div className="overflow-x-auto no-scrollbar pb-4 -mx-4 px-4 snap-x snap-mandatory flex gap-3">
+                        {(recommendedVideos.length > 0 ? recommendedVideos : videoResults.slice(0, 5)).map((vid, idx) => (
+                          <VideoCard key={vid.id} vid={vid} isRecommended={true} playingVideo={playingVideo} setPlayingVideo={setPlayingVideo} videoAnalysis={videoAnalysis} />
+                        ))}
                       </div>
-                      <div className="mt-3 p-3 bg-slate-950 rounded-xl border border-slate-700">
-                        <div className="flex items-center space-x-2 text-xs text-slate-400">
-                          <span>Watch in-page:</span>
-                          <button onClick={() => setPlayingVideo(playingVideo === vid.id ? null : vid.id)} className="text-orange-400 hover:text-orange-300 underline cursor-pointer font-medium">
-                            {playingVideo === vid.id ? '❌ Close Player' : '▶️ Watch In-Page'}
-                          </button>
-                        </div>
-                        {playingVideo === vid.id && (
-                          <div className="mt-2 rounded-lg overflow-hidden bg-black animate-fade-in">
-                            <iframe src={`${vid.embedUrl}&autoplay=1`} title={vid.title} className="w-full aspect-video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
-                          </div>
-                        )}
-                        <small className="text-orange-400/60 block mt-1">Video plays inside this page — you never leave Akshsam AI</small>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                    </section>
+                  )}
 
-                {/* Ad Banner - After Videos Grid */}
-                <AdBanner adSlot="3456789012" />
+                  {/* Continue Watching Row */}
+                  {playingVideo && (
+                    <section className="space-y-3 animate-fade-in-up">
+                      <div className="flex items-center justify-between px-1">
+                        <h4 className="text-base font-bold text-white flex items-center space-x-2">
+                          <Play className="w-4 h-4 text-emerald-500" />
+                          <span>Continue Watching</span>
+                        </h4>
+                      </div>
+                      <div className="overflow-x-auto no-scrollbar pb-4 -mx-4 px-4 snap-x snap-mandatory flex gap-3">
+                        {videoResults.filter(v => v.id === playingVideo).map((vid, idx) => (
+                          <VideoCard key={vid.id} vid={vid} isRecommended={false} playingVideo={playingVideo} setPlayingVideo={setPlayingVideo} videoAnalysis={videoAnalysis} />
+                        ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* More Videos Row */}
+                  <section className="space-y-3 animate-fade-in-up">
+                    <div className="flex items-center justify-between px-1">
+                      <h4 className="text-base font-bold text-white flex items-center space-x-2">
+                        <Video className="w-4 h-4 text-slate-400" />
+                        <span>More Videos ({videoResults.length})</span>
+                      </h4>
+                      {isMobile && (
+                        <span className="text-xs text-slate-500">Swipe →</span>
+                      )}
+                    </div>
+                    <div className="overflow-x-auto no-scrollbar pb-4 -mx-4 px-4 snap-x snap-mandatory flex gap-3">
+                      {videoResults.map((vid, idx) => (
+                        <VideoCard key={vid.id} vid={vid} isRecommended={false} playingVideo={playingVideo} setPlayingVideo={setPlayingVideo} videoAnalysis={videoAnalysis} />
+                      ))}
+                    </div>
+                  </section>
                 </>
-              ) : (
-                <div className="text-center text-slate-500 py-12"><p>No videos found for this topic.</p></div>
               )}
+
+              {/* Ad Banner - After Videos Grid */}
+              <AdBanner adSlot="3456789012" />
+
+              {videoResults.length === 0 ? (
+                <div className="text-center text-slate-500 py-12"><p>No videos found for this topic.</p></div>
+              ) : null}
             </div>
           )}
 
@@ -1786,115 +1820,6 @@ export default function Home() {
                 )}
               </section>
 
-              {/* Flashcards */}
-              <section className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-2">
-                    <RotateCcw className="w-5 h-5 text-pink-500 fill-pink-500" />
-                    <h3 className="text-lg font-bold text-white md:text-xl">Flashcards</h3>
-                  </div>
-                  <button onClick={generateFlashcards} disabled={flashcardsGenerating} className="bg-pink-500/20 text-pink-300 hover:bg-pink-500/30 border border-pink-500/30 px-4 py-2 rounded-lg text-xs font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1">
-                    {flashcardsGenerating ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-                    {flashcards.length ? 'New Deck' : 'Generate Flashcards'}
-                  </button>
-                </div>
-
-                {flashcards.length > 0 ? (
-                  <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-                    <div className="p-4 border-b border-slate-800 bg-slate-950/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                      <div className="flex items-center space-x-3">
-                        <div className="w-10 h-10 rounded-xl bg-pink-500/20 flex items-center justify-center text-pink-400">
-                          <RotateCcw className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h4 className="font-semibold text-white">Spaced Repetition Deck</h4>
-                          <p className="text-xs text-slate-400">{flashcards.length} Cards • Tap to flip</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center space-x-2 text-sm">
-                        <span className="text-slate-400">Card</span>
-                        <span className="font-bold text-white">{flashcardIndex + 1}</span>
-                        <span className="text-slate-500">/</span>
-                        <span className="font-bold text-white">{flashcards.length}</span>
-                      </div>
-                    </div>
-
-                    <div className="p-4 sm:p-8 flex items-center justify-center min-h-[300px]">
-                      <div
-                        className={cn('relative w-full max-w-md perspective-1000 cursor-pointer', showFlashcardAnswer && 'rotate-y-180')}
-                        onClick={() => setShowFlashcardAnswer(!showFlashcardAnswer)}
-                        style={{ transformStyle: 'preserve-3d', transition: 'transform 0.6s' }}
-                      >
-                        {/* Front */}
-                        <div className="absolute w-full h-full backface-hidden bg-slate-800/60 border border-slate-700 rounded-2xl p-6 flex items-center justify-center">
-                          <div className="text-center">
-                            <div className="w-12 h-12 rounded-xl bg-pink-500/20 flex items-center justify-center mx-auto mb-4">
-                              <RotateCcw className="w-6 h-6 text-pink-400" />
-                            </div>
-                            <p className="text-lg font-semibold text-white leading-relaxed">{flashcards[flashcardIndex].question}</p>
-                            <p className="text-xs text-slate-500 mt-4">Tap to reveal answer</p>
-                          </div>
-                        </div>
-
-                        {/* Back */}
-                        <div className="absolute w-full h-full backface-hidden bg-slate-800/60 border border-slate-700 rounded-2xl p-6 flex items-center justify-center rotate-y-180">
-                          <div className="text-center">
-                            <div className="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center mx-auto mb-4">
-                              <CheckCircle className="w-6 h-6 text-emerald-400" />
-                            </div>
-                            <div className="prose prose-invert prose-sm max-w-none text-slate-300 text-sm leading-relaxed">
-                              <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
-                                {flashcards[flashcardIndex].answer}
-                              </ReactMarkdown>
-                            </div>
-                            <p className="text-xs text-slate-500 mt-4">Tap to go back</p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="p-4 border-t border-slate-800 bg-slate-950/50 flex items-center justify-between">
-                      <button
-                        onClick={() => { setFlashcardIndex(i => Math.max(0, i - 1)); setShowFlashcardAnswer(false); }}
-                        disabled={flashcardIndex === 0}
-                        className="text-slate-400 hover:text-white disabled:opacity-30 text-sm font-medium flex items-center space-x-1"
-                      >
-                        <ChevronLeft className="w-4 h-4" />
-                        <span>Previous</span>
-                      </button>
-                      <div className="flex items-center space-x-1">
-                        {flashcards.map((_, i) => (
-                          <button
-                            key={i}
-                            onClick={() => { setFlashcardIndex(i); setShowFlashcardAnswer(false); }}
-                            className={cn('w-2 h-2 rounded-full transition', i === flashcardIndex
-                              ? 'bg-pink-500 w-6'
-                              : 'bg-slate-600 hover:bg-slate-400')}
-                          />
-                        ))}
-                      </div>
-                      <button
-                        onClick={() => { setFlashcardIndex(i => Math.min(flashcards.length - 1, i + 1)); setShowFlashcardAnswer(false); }}
-                        disabled={flashcardIndex >= flashcards.length - 1}
-                        className="text-slate-400 hover:text-white disabled:opacity-30 text-sm font-medium flex items-center space-x-1"
-                      >
-                        <span>Next</span>
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="bg-slate-900/40 border border-slate-800/60 rounded-2xl p-8 text-center">
-                    <RotateCcw className="w-12 h-12 text-slate-600 mx-auto mb-3" />
-                    <p className="text-slate-400 mb-4">No flashcards generated yet.</p>
-                    <button onClick={generateFlashcards} disabled={flashcardsGenerating} className="bg-pink-500/20 text-pink-300 hover:bg-pink-500/30 border border-pink-500/30 px-6 py-2.5 rounded-lg text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2 mx-auto">
-                      {flashcardsGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
-                      <span>Generate Flashcards</span>
-                    </button>
-                  </div>
-                )}
-              </section>
-
               {/* Mind Maps */}
               <section className="space-y-4">
                 <div className="flex items-center justify-between">
@@ -2213,6 +2138,117 @@ export default function Home() {
                   <Send className="w-4 h-4" />
                 </button>
               </form>
+            </div>
+          )}
+
+          {/* FLASHCARDS TAB */}
+          {activeTab === 'flashcards' && (
+            <div className="space-y-6 max-w-4xl mx-auto">
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <RotateCcw className="w-5 h-5 text-pink-500 fill-pink-500" />
+                    <h3 className="text-lg font-bold text-white md:text-xl">Flashcards</h3>
+                  </div>
+                  <button onClick={generateFlashcards} disabled={flashcardsGenerating} className="bg-pink-500/20 text-pink-300 hover:bg-pink-500/30 border border-pink-500/30 px-4 py-2 rounded-lg text-xs font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1">
+                    {flashcardsGenerating ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                    {flashcards.length ? 'New Deck' : 'Generate Flashcards'}
+                  </button>
+                </div>
+
+                {flashcards.length > 0 ? (
+                  <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+                    <div className="p-4 border-b border-slate-800 bg-slate-950/50 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                      <div className="flex items-center space-x-3">
+                        <div className="w-10 h-10 rounded-xl bg-pink-500/20 flex items-center justify-center text-pink-400">
+                          <RotateCcw className="w-5 h-5" />
+                        </div>
+                        <div>
+                          <h4 className="font-semibold text-white">Spaced Repetition Deck</h4>
+                          <p className="text-xs text-slate-400">{flashcards.length} Cards • Tap to flip</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center space-x-2 text-sm">
+                        <span className="text-slate-400">Card</span>
+                        <span className="font-bold text-white">{flashcardIndex + 1}</span>
+                        <span className="text-slate-500">/</span>
+                        <span className="font-bold text-white">{flashcards.length}</span>
+                      </div>
+                    </div>
+
+                    <div className="p-4 sm:p-8 flex items-center justify-center min-h-[300px]">
+                      <div
+                        className={cn('relative w-full max-w-md perspective-1000 cursor-pointer', showFlashcardAnswer && 'rotate-y-180')}
+                        onClick={() => setShowFlashcardAnswer(!showFlashcardAnswer)}
+                        style={{ transformStyle: 'preserve-3d', transition: 'transform 0.6s' }}
+                      >
+                        {/* Front */}
+                        <div className="absolute w-full h-full backface-hidden bg-slate-800/60 border border-slate-700 rounded-2xl p-6 flex items-center justify-center">
+                          <div className="text-center">
+                            <div className="w-12 h-12 rounded-xl bg-pink-500/20 flex items-center justify-center mx-auto mb-4">
+                              <RotateCcw className="w-6 h-6 text-pink-400" />
+                            </div>
+                            <p className="text-lg font-semibold text-white leading-relaxed">{flashcards[flashcardIndex].question}</p>
+                            <p className="text-xs text-slate-500 mt-4">Tap to reveal answer</p>
+                          </div>
+                        </div>
+
+                        {/* Back */}
+                        <div className="absolute w-full h-full backface-hidden bg-slate-800/60 border border-slate-700 rounded-2xl p-6 flex items-center justify-center rotate-y-180">
+                          <div className="text-center">
+                            <div className="w-12 h-12 rounded-xl bg-emerald-500/20 flex items-center justify-center mx-auto mb-4">
+                              <CheckCircle className="w-6 h-6 text-emerald-400" />
+                            </div>
+                            <div className="prose prose-invert prose-sm max-w-none text-slate-300 text-sm leading-relaxed">
+                              <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+                                {flashcards[flashcardIndex].answer}
+                              </ReactMarkdown>
+                            </div>
+                            <p className="text-xs text-slate-500 mt-4">Tap to go back</p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Navigation Controls */}
+                    <div className="p-4 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+                      <div className="flex items-center space-x-2">
+                        <button
+                          onClick={() => setFlashcardIndex(i => Math.max(0, i - 1))}
+                          disabled={flashcardIndex === 0}
+                          className="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 hover:text-white hover:border-orange-500/50 transition disabled:opacity-30 disabled:cursor-not-allowed"
+                          aria-label="Previous card"
+                        >
+                          <ChevronLeft className="w-5 h-5" />
+                        </button>
+                        <button
+                          onClick={() => setFlashcardIndex(i => Math.min(flashcards.length - 1, i + 1))}
+                          disabled={flashcardIndex >= flashcards.length - 1}
+                          className="w-10 h-10 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-slate-300 hover:text-white hover:border-orange-500/50 transition disabled:opacity-30 disabled:cursor-not-allowed"
+                          aria-label="Next card"
+                        >
+                          <ChevronRight className="w-5 h-5" />
+                        </button>
+                      </div>
+                      <button
+                        onClick={() => setShowFlashcardAnswer(!showFlashcardAnswer)}
+                        className="flex-1 sm:w-auto bg-pink-500/20 text-pink-300 hover:bg-pink-500/30 border border-pink-500/30 px-4 py-2 rounded-lg text-sm font-medium transition"
+                      >
+                        {showFlashcardAnswer ? '👈 Back to Question' : '👁️ Reveal Answer'}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-slate-900/40 border border-slate-800/60 rounded-2xl p-8 text-center">
+                    <RotateCcw className="w-12 h-12 text-slate-600 mx-auto mb-3" />
+                    <p className="text-slate-400 mb-4">No flashcards generated yet.</p>
+                    <button onClick={generateFlashcards} disabled={flashcardsGenerating} className="bg-pink-500/20 text-pink-300 hover:bg-pink-500/30 border border-pink-500/30 px-6 py-2.5 rounded-lg text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2 mx-auto">
+                      {flashcardsGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <RotateCcw className="w-4 h-4" />}
+                      <span>Generate Flashcards</span>
+                    </button>
+                  </div>
+                )}
+              </section>
             </div>
           )}
         </div>
