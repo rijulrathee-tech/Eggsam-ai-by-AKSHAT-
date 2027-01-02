@@ -456,7 +456,12 @@ async function getQuestions(topic: string): Promise<Question[]> {
   if (questionCache.has(key)) return questionCache.get(key)!;
 
   let questions: Question[] | null = null;
-  questions = await generateQuestionsWithLLM(topic);
+  try {
+    questions = await generateQuestionsWithLLM(topic);
+  } catch (e) {
+    console.warn(`[questions] LLM generation failed for "${topic}", using fallback:`, e);
+    questions = null;
+  }
 
   if (!questions) {
     questions = getFallbackQuestions(topic);

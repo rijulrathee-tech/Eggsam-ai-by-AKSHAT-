@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef } from 'react';
-import { X, Home, Video, FileText, HelpCircle, MessageSquare, LayoutGrid, BookOpen, Target } from 'lucide-react';
+import { X, Home, Video, FileText, HelpCircle, MessageSquare, LayoutGrid, BookOpen, Target, Calendar } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export type TabId = 'overview' | 'videos' | 'notes' | 'questions' | 'homework' | 'chat' | 'goals' | 'textbooks';
+export type TabId = 'overview' | 'videos' | 'notes' | 'questions' | 'homework' | 'chat' | 'goals' | 'textbooks' | 'timeline';
 
 interface SideDrawerProps {
   isOpen: boolean;
@@ -22,6 +22,7 @@ const SIDE_DRAWER_TABS: { id: TabId; label: string; icon: React.ElementType }[] 
   { id: 'chat', label: 'AI Tutor', icon: MessageSquare },
   { id: 'goals', label: 'Goals', icon: Target },
   { id: 'textbooks', label: 'Textbooks', icon: BookOpen },
+  { id: 'timeline', label: 'Timeline', icon: Calendar },
 ];
 
 export function SideDrawer({ isOpen, onClose, activeTab, onTabSelect }: SideDrawerProps) {
@@ -87,7 +88,7 @@ export function SideDrawer({ isOpen, onClose, activeTab, onTabSelect }: SideDraw
         ref={panelRef}
         tabIndex={-1}
         className={cn(
-          'fixed right-0 top-0 h-full w-[85%] max-w-[320px] bg-[#0B0E17] border-l border-[#1F273B] z-50 animate-slide-in-right flex flex-col',
+          'fixed right-0 top-0 h-full w-[85%] max-w-[320px] bg-background border-l border-border z-50 animate-slide-in-right flex flex-col',
           'md:hidden' // Only show on mobile
         )}
         onTouchStart={handleTouchStart}
@@ -98,11 +99,11 @@ export function SideDrawer({ isOpen, onClose, activeTab, onTabSelect }: SideDraw
         aria-label="Navigation menu"
       >
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-[#1F273B]">
-          <h2 className="text-lg font-bold text-white">Navigation</h2>
+        <div className="flex items-center justify-between p-4 border-b border-border">
+          <h2 className="text-lg font-bold text-foreground">Navigation</h2>
           <button
             onClick={onClose}
-            className="w-10 h-10 rounded-xl bg-[#131826] border border-[#1F273B] flex items-center justify-center text-slate-300 hover:text-white hover:border-[#FF9500]/50 transition"
+            className="w-10 h-10 rounded-xl bg-card border border-border flex items-center justify-center text-muted-foreground hover:text-foreground hover:border-primary/50 transition"
             aria-label="Close navigation"
           >
             <X className="w-5 h-5" />
@@ -124,19 +125,19 @@ export function SideDrawer({ isOpen, onClose, activeTab, onTabSelect }: SideDraw
                 className={cn(
                   'w-full flex items-center space-x-4 px-4 py-3.5 rounded-xl transition-all duration-200',
                   isActive
-                    ? 'bg-gradient-to-r from-[#FF9500]/20 to-[#FF9500]/5 text-[#FF9500] border border-[#FF9500]/30 shadow-lg shadow-[#FF9500]/10'
-                    : 'text-slate-400 hover:text-white hover:bg-[#131826] hover:border-[#1F273B] border border-transparent'
+                    ? 'bg-gradient-to-r from-primary/20 to-primary/5 text-primary border border-primary/30 shadow-lg shadow-primary/10'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-card hover:border-border border border-transparent'
                 )}
                 role="tab"
                 aria-selected={isActive}
                 aria-controls={`panel-${tab.id}`}
               >
-                <div className={cn('w-10 h-10 rounded-lg flex items-center justify-center shrink-0', isActive ? 'bg-[#FF9500]/20' : 'bg-[#131826]')}>
-                  <Icon className={cn('w-5 h-5', isActive ? 'text-[#FF9500]' : 'text-slate-400')} aria-hidden="true" />
+                <div className={cn('w-10 h-10 rounded-lg flex items-center justify-center shrink-0', isActive ? 'bg-primary/20' : 'bg-card')}>
+                  <Icon className={cn('w-5 h-5', isActive ? 'text-primary' : 'text-muted-foreground')} aria-hidden="true" />
                 </div>
                 <span className="font-medium text-base">{tab.label}</span>
                 {isActive && (
-                  <span className="ml-auto w-2 h-2 bg-[#FF9500] rounded-full" aria-hidden="true" />
+                  <span className="ml-auto w-2 h-2 bg-primary rounded-full" aria-hidden="true" />
                 )}
               </button>
             );
@@ -144,8 +145,8 @@ export function SideDrawer({ isOpen, onClose, activeTab, onTabSelect }: SideDraw
         </nav>
 
         {/* Footer */}
-        <div className="p-4 border-t border-[#1F273B] bg-[#0B0E17]/80 backdrop-blur">
-          <p className="text-xs text-slate-500 text-center">
+        <div className="p-4 border-t border-border bg-background/80 backdrop-blur">
+          <p className="text-xs text-muted-foreground text-center">
             Akshsam AI • India Edition 🇮🇳
           </p>
         </div>

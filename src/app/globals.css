@@ -1,23 +1,23 @@
 @import "tailwindcss";
 
 :root {
-  --background: #020617;
-  --foreground: #f1f5f9;
-  --card: #0f172a;
-  --card-foreground: #f1f5f9;
-  --primary: #f97316;
-  --primary-foreground: #ffffff;
+  --background: #080c14;
+  --foreground: #e2e8f0;
+  --card: #0e1220;
+  --card-foreground: #e2e8f0;
+  --primary: #60a5fa;
+  --primary-foreground: #0c0a0b;
   --secondary: #1e293b;
-  --secondary-foreground: #f1f5f9;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --accent: #f97316;
-  --accent-foreground: #ffffff;
+  --secondary-foreground: #e2e8f0;
+  --muted: #334155;
+  --muted-foreground: #98a2b3;
+  --accent: #a5f3fc;
+  --accent-foreground: #0c0a0b;
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
-  --border: #334155;
-  --input: #334155;
-  --ring: #f97316;
+  --border: #475467;
+  --input: #475467;
+  --ring: #3b82f6;
   --radius: 0.75rem;
 }
 
@@ -89,8 +89,8 @@
 }
 
 @keyframes pulse-glow {
-  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(249,115,22,0.5); }
-  50% { opacity: 0.85; box-shadow: 0 0 12px 2px rgba(249,115,22,0.4); }
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(96,165,250,0.5); }
+  50% { opacity: 0.85; box-shadow: 0 0 12px 2px rgba(96,165,250,0.4); }
 }
 
 @keyframes shimmer {

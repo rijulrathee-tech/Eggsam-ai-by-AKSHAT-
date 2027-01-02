@@ -37,6 +37,7 @@ import { VideoPlayer } from '@/components/ui/VideoPlayer';
 import { VideoCard } from '@/components/ui/VideoCard';
 import { NCERTTextbooks } from '@/components/ui/NCERTTextbooks';
 import { GoalTracker } from '@/components/ui/GoalTracker';
+import { StudyTimeline } from '@/components/ui/StudyTimeline';
 import { cn, formatViews } from '@/lib/utils';
 
 interface WebResult {
@@ -121,6 +122,7 @@ const TABS = [
   { id: 'chat', label: 'AI Tutor', icon: MessageSquare, short: 'Chat' },
   { id: 'goals', label: 'Goals', icon: Target, short: 'Goals' },
   { id: 'textbooks', label: 'Textbooks', icon: BookOpen, short: 'Books' },
+  { id: 'timeline', label: 'Timeline', icon: Calendar, short: 'Time' },
 ] as const;
 
 type TabId = typeof TABS[number]['id'];
@@ -138,21 +140,21 @@ function formatDuration(d: string) {
 
 function getTypeBadgeColor(type: QuestionType) {
   switch (type) {
-    case 'mcq': return 'bg-slate-800/60 border-slate-700/60 text-slate-300';
+    case 'mcq': return 'bg-muted/30 border-border text-muted-foreground';
     case 'numerical': return 'bg-emerald-900/30 border-emerald-500/20 text-emerald-300';
-    case 'short-answer': return 'bg-blue-900/30 border-blue-500/20 text-blue-300';
-    case 'descriptive': return 'bg-purple-900/30 border-purple-500/20 text-purple-300';
-    case 'long-answer': return 'bg-amber-900/30 border-amber-500/20 text-amber-300';
-    default: return 'bg-slate-800/60 border-slate-700/60 text-slate-300';
+    case 'short-answer': return 'bg-primary/20 border-primary/30 text-primary';
+    case 'descriptive': return 'bg-accent/20 border-accent/30 text-accent';
+    case 'long-answer': return 'bg-primary/20 border-primary/30 text-primary';
+    default: return 'bg-muted/30 border-border text-muted-foreground';
   }
 }
 
 function getImportanceColor(imp: string) {
   switch (imp) {
-    case 'Critical': return 'bg-red-900/30 border-red-500/30 text-red-300';
-    case 'High': return 'bg-orange-900/30 border-orange-500/30 text-orange-300';
-    case 'Medium': return 'bg-amber-900/30 border-amber-500/30 text-amber-300';
-    default: return 'bg-slate-800/60 border-slate-700/60 text-slate-300';
+    case 'Critical': return 'bg-destructive/20 border-destructive/30 text-destructive';
+    case 'High': return 'bg-primary/20 border-primary/30 text-primary';
+    case 'Medium': return 'bg-accent/20 border-accent/30 text-accent';
+    default: return 'bg-muted/30 border-border text-muted-foreground';
   }
 }
 
@@ -259,6 +261,27 @@ export default function Home() {
   }>>([]);
   const [currentStreak, setCurrentStreak] = useState(0);
   const [totalStudyHours, setTotalStudyHours] = useState(0);
+
+  // Timeline state
+  const [studySessions, setStudySessions] = useState<Array<{
+    id: string;
+    date: string;
+    subject: string;
+    topic: string;
+    plannedHours: number;
+    actualHours: number;
+    completed: boolean;
+    type: 'study' | 'review' | 'practice' | 'mock-test';
+  }>>([]);
+  const [milestones, setMilestones] = useState<Array<{
+    id: string;
+    title: string;
+    description: string;
+    targetDate: string;
+    completed: boolean;
+    completedDate?: string;
+    type: 'exam' | 'chapter' | 'mock-test' | 'goal';
+  }>>([]);
 
   // Video Player state (YouTube-style sticky player)
   const [nowPlayingVideo, setNowPlayingVideo] = useState<VideoResult | null>(null);
@@ -793,6 +816,68 @@ export default function Home() {
     }));
   };
 
+  // Timeline functions
+  const addStudySession = (session: {
+    date: string;
+    subject: string;
+    topic: string;
+    plannedHours: number;
+    actualHours: number;
+    type: 'study' | 'review' | 'practice' | 'mock-test';
+  }) => {
+    const newSession = {
+      id: Date.now().toString(),
+      ...session,
+      completed: false,
+    };
+    setStudySessions(prev => [...prev, newSession]);
+  };
+
+  const updateStudySession = (id: string, updates: Partial<{
+    date: string;
+    subject: string;
+    topic: string;
+    plannedHours: number;
+    actualHours: number;
+    type: 'study' | 'review' | 'practice' | 'mock-test';
+    completed: boolean;
+  }>) => {
+    setStudySessions(prev => prev.map(s => s.id === id ? { ...s, ...updates } : s));
+  };
+
+  const deleteStudySession = (id: string) => {
+    setStudySessions(prev => prev.filter(s => s.id !== id));
+  };
+
+  const addMilestone = (milestone: {
+    title: string;
+    description: string;
+    targetDate: string;
+    type: 'exam' | 'chapter' | 'mock-test' | 'goal';
+  }) => {
+    const newMilestone = {
+      id: Date.now().toString(),
+      ...milestone,
+      completed: false,
+    };
+    setMilestones(prev => [...prev, newMilestone]);
+  };
+
+  const updateMilestone = (id: string, updates: Partial<{
+    title: string;
+    description: string;
+    targetDate: string;
+    type: 'exam' | 'chapter' | 'mock-test' | 'goal';
+    completed: boolean;
+    completedDate?: string;
+  }>) => {
+    setMilestones(prev => prev.map(m => m.id === id ? { ...m, ...updates } : m));
+  };
+
+  const deleteMilestone = (id: string) => {
+    setMilestones(prev => prev.filter(m => m.id !== id));
+  };
+
   // Quick AI Help
   const handleQuickAIHelp = async (mode: string) => {
     if (!searchQuery.trim()) return;
@@ -833,12 +918,12 @@ export default function Home() {
 
   if (!hasSearched) {
     return (
-      <div className="min-h-screen bg-[#0B0E17] text-slate-100 font-sans selection:bg-[#FF9500] selection:text-white flex flex-col md:pb-0">
+      <div className="min-h-screen bg-background text-foreground font-sans selection:bg-primary selection:text-primary-foreground flex flex-col md:pb-0">
         {/* Top Header - Mobile */}
         <header className="md:hidden px-5 pt-6 pb-2 flex items-center justify-between">
           <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FF9500] flex items-center justify-center shadow-lg shadow-[#FF9500]/30">
-              <Sparkles className="w-5 h-5 text-white" />
+            <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center shadow-lg shadow-primary/30">
+              <Sparkles className="w-5 h-5 text-primary-foreground" />
             </div>
             <div>
               <h1 className="text-xl font-bold text-white tracking-tight leading-tight">
@@ -848,37 +933,37 @@ export default function Home() {
             </div>
           </div>
           <div className="flex items-center space-x-3">
-            <button className="w-10 h-10 rounded-full bg-[#131826] border border-[#1F273B] flex items-center justify-center text-slate-300">
+            <button className="w-10 h-10 rounded-full bg-card border border-border flex items-center justify-center text-muted-foreground">
               <Moon className="w-5 h-5" />
             </button>
             <div className="relative">
-              <button className="w-10 h-10 rounded-full bg-[#131826] border border-[#1F273B] flex items-center justify-center text-slate-300">
+              <button className="w-10 h-10 rounded-full bg-card border border-border flex items-center justify-center text-muted-foreground">
                 <Bell className="w-5 h-5" />
               </button>
-              <span className="absolute top-2 right-2.5 w-2.5 h-2.5 bg-red-500 border-2 border-[#0B0E17] rounded-full"></span>
+              <span className="absolute top-2 right-2.5 w-2.5 h-2.5 bg-destructive border-2 border-background rounded-full"></span>
             </div>
           </div>
         </header>
 
         {/* Desktop Header - shown on md and up */}
-        <header className="hidden md:flex md:items-center md:justify-between md:px-8 md:py-4 md:bg-[#0B0E17] md:border-b md:border-[#1F273B]">
+        <header className="hidden md:flex md:items-center md:justify-between md:px-8 md:py-4 md:bg-background md:border-b md:border-border">
           <div className="flex items-center space-x-3 cursor-pointer" onClick={() => { setHasSearched(false); setTopic(''); }}>
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-orange-500 to-amber-400 flex items-center justify-center shadow-lg shadow-orange-500/20">
-              <Sparkles className="w-6 h-6 text-white" />
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary to-accent flex items-center justify-center shadow-lg shadow-primary/20">
+              <Sparkles className="w-6 h-6 text-primary-foreground" />
             </div>
             <div>
-              <h1 className="text-xl font-bold bg-gradient-to-r from-orange-400 to-amber-300 bg-clip-text text-transparent">
-                Akshsam AI <span className="text-xs px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 font-normal ml-1">India Edition 🇮🇳</span>
+              <h1 className="text-xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+                Akshsam AI <span className="text-xs px-2 py-0.5 rounded bg-primary/20 text-primary font-normal ml-1">India Edition 🇮🇳</span>
               </h1>
               <p className="text-xs text-slate-400">Smart Exam Prep &amp; Video Intelligence</p>
             </div>
           </div>
           <div className="flex items-center space-x-4">
             <span className="text-xs text-slate-400">Target:</span>
-            <select value={examType} onChange={e => setExamType(e.target.value)} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-orange-500">
+            <select value={examType} onChange={e => setExamType(e.target.value)} className="bg-card border border-border rounded-lg px-3 py-1.5 text-xs text-foreground focus:outline-none focus:border-primary">
               {EXAM_TYPES.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
             </select>
-            {!online && <span className="flex items-center space-x-1 text-xs text-red-400"><WifiOff className="w-3 h-3" /><span>Offline</span></span>}
+            {!online && <span className="flex items-center space-x-1 text-xs text-destructive"><WifiOff className="w-3 h-3" /><span>Offline</span></span>}
           </div>
         </header>
 
@@ -886,7 +971,7 @@ export default function Home() {
           {/* Search Bar */}
           <div className="relative group">
             <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">
-              <Search className="w-5 h-5 text-slate-500" />
+              <Search className="w-5 h-5 text-muted-foreground" />
             </div>
             <form onSubmit={handleSearch}>
               <input
@@ -894,12 +979,12 @@ export default function Home() {
                 value={topic}
                 onChange={e => setTopic(e.target.value)}
                 placeholder="Search anything... (e.g. Class 11 Math Ch 10)"
-                className="w-full pl-12 pr-12 py-4 bg-[#131826] border border-[#1F273B] rounded-2xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF9500]/50 focus:ring-1 focus:ring-[#FF9500]/20 shadow-inner text-[15px]"
+                className="w-full pl-12 pr-12 py-4 bg-card border border-border rounded-2xl text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/20 shadow-inner text-[15px]"
                 required
               />
             </form>
             <div className="absolute inset-y-0 right-4 flex items-center">
-              <button className="text-slate-400">
+              <button className="text-muted-foreground">
                 <SlidersHorizontal className="w-5 h-5" />
               </button>
             </div>
@@ -920,8 +1005,8 @@ export default function Home() {
                 className={cn(
                   'px-5 py-2.5 rounded-full text-xs font-semibold shrink-0 transition flex items-center space-x-1',
                   chip.isActive
-                    ? 'bg-[#FF9500] text-white shadow-lg shadow-[#FF9500]/30'
-                    : 'bg-[#131826] border border-[#1F273B] text-slate-400 hover:text-white hover:border-[#FF9500]/50'
+                    ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/30'
+                    : 'bg-card border border-border text-muted-foreground hover:text-foreground hover:border-primary/50'
                 )}
               >
                 <chip.icon className="w-3.5 h-3.5" />
@@ -931,9 +1016,9 @@ export default function Home() {
           </div>
 
           {/* Hero Carousel Banner */}
-          <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-[#1A1F3A] via-[#0F1A3D] to-[#0B0E17] border border-[#1F273B] shadow-2xl h-[220px] md:h-[180px] md:rounded-[32px]">
-            <div className="absolute inset-0 bg-gradient-to-r from-[#0B0E17]/90 via-[#0B0E17]/60 to-transparent z-10"></div>
-            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-[#FF9500]/10 via-transparent to-transparent"></div>
+          <div className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-secondary via-card to-background border border-border shadow-2xl h-[220px] md:h-[180px] md:rounded-[32px]">
+            <div className="absolute inset-0 bg-gradient-to-r from-background/90 via-background/60 to-transparent z-10"></div>
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-primary/10 via-transparent to-transparent"></div>
             <img
               src="https://img.freepik.com/premium-photo/cool-anime-boy-with-white-hair-red-eyes-wearing-black-suit_1029473-51820.jpg"
               alt="AI Study Companion"
@@ -941,21 +1026,21 @@ export default function Home() {
             />
             <div className="relative z-20 h-full flex flex-col justify-center p-7 space-y-3 md:p-8 md:max-w-[60%]">
               <h2 className="text-2xl font-extrabold text-white leading-tight md:text-3xl">
-                Your <span className="text-[#FF9500]">AI</span> Study<br />Companion
+                Your <span className="text-primary">AI</span> Study<br />Companion
               </h2>
               <p className="text-[11px] text-slate-400 font-medium tracking-wide uppercase md:text-xs">
                 Learn • Practice • Revise • Excel
               </p>
-              <button onClick={() => { setTopic('JEE Physics'); }} className="w-fit bg-[#FF9500] hover:bg-[#FF9500]/90 text-white text-[13px] font-bold py-2.5 px-6 rounded-full flex items-center space-x-2 transition shadow-lg shadow-[#FF9500]/30 md:text-sm">
+              <button onClick={() => { setTopic('JEE Physics'); }} className="w-fit bg-primary hover:bg-primary/90 text-primary-foreground text-[13px] font-bold py-2.5 px-6 rounded-full flex items-center space-x-2 transition shadow-lg shadow-primary/30 md:text-sm">
                 <span>Explore Features</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
             {/* Carousel dots */}
             <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex space-x-1.5 md:hidden">
-              <div className="w-5 h-1.5 rounded-full bg-[#FF9500]"></div>
-              <div className="w-1.5 h-1.5 rounded-full bg-slate-600"></div>
-              <div className="w-1.5 h-1.5 rounded-full bg-slate-600"></div>
+              <div className="w-5 h-1.5 rounded-full bg-primary"></div>
+              <div className="w-1.5 h-1.5 rounded-full bg-muted"></div>
+              <div className="w-1.5 h-1.5 rounded-full bg-muted"></div>
             </div>
           </div>
 
@@ -963,14 +1048,14 @@ export default function Home() {
           <section className="space-y-4 pt-2">
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4">
               {[
-                { id: 'notes', label: 'AI Notes', icon: BookOpen, iconBg: 'bg-[#FF9500]/20', iconColor: 'text-[#FF9500]' },
-                { id: 'questions', label: 'Practice Tests', icon: Trophy, iconBg: 'bg-emerald-500/20', iconColor: 'text-emerald-500' },
-                { id: 'flashcards', label: 'Flashcards', icon: RotateCcw, iconBg: 'bg-pink-500/20', iconColor: 'text-pink-500' },
-                { id: 'mindmaps', label: 'Mind Maps', icon: Share2, iconBg: 'bg-teal-500/20', iconColor: 'text-teal-500' },
-                { id: 'chat', label: 'AI Tutor', icon: Bot, iconBg: 'bg-indigo-500/20', iconColor: 'text-indigo-500' },
-                { id: 'homework', label: 'Homework Solver', icon: Camera, iconBg: 'bg-blue-500/20', iconColor: 'text-blue-500' },
-                { id: 'videos', label: 'Video Analysis', icon: Play, iconBg: 'bg-purple-500/20', iconColor: 'text-purple-500' },
-                { id: 'quickhelp', label: 'Quick AI Help', icon: Zap, iconBg: 'bg-amber-500/20', iconColor: 'text-amber-500' },
+                { id: 'notes', label: 'AI Notes', icon: BookOpen, iconBg: 'bg-primary/20', iconColor: 'text-primary' },
+                { id: 'questions', label: 'Practice Tests', icon: Trophy, iconBg: 'bg-primary/20', iconColor: 'text-primary' },
+                { id: 'flashcards', label: 'Flashcards', icon: RotateCcw, iconBg: 'bg-accent/20', iconColor: 'text-accent' },
+                { id: 'mindmaps', label: 'Mind Maps', icon: Share2, iconBg: 'bg-primary/20', iconColor: 'text-primary' },
+                { id: 'chat', label: 'AI Tutor', icon: Bot, iconBg: 'bg-primary/20', iconColor: 'text-primary' },
+                { id: 'homework', label: 'Homework Solver', icon: Camera, iconBg: 'bg-primary/20', iconColor: 'text-primary' },
+                { id: 'videos', label: 'Video Analysis', icon: Play, iconBg: 'bg-primary/20', iconColor: 'text-primary' },
+                { id: 'quickhelp', label: 'Quick AI Help', icon: Zap, iconBg: 'bg-accent/20', iconColor: 'text-accent' },
               ].map((feat) => (
                 <button
                   key={feat.id}
@@ -990,12 +1075,12 @@ export default function Home() {
                       feat.id === 'videos' ? 'videos' : 'overview';
                     handleSearch({ preventDefault: () => {} } as React.FormEvent, t, tab as TabId);
                   }}
-                  className="group bg-[#131826] border border-[#1F273B] rounded-[20px] p-4 flex flex-col items-center space-y-3 hover:border-[#FF9500]/30 transition active:scale-95 cursor-pointer"
+                  className="group bg-card border border-border rounded-[20px] p-4 flex flex-col items-center space-y-3 hover:border-primary/30 transition active:scale-95 cursor-pointer"
                 >
                   <div className={cn('w-12 h-12 rounded-xl flex items-center justify-center', feat.iconBg)}>
                     <feat.icon className={cn('w-6 h-6', feat.iconColor)} />
                   </div>
-                  <p className="text-sm font-bold text-white leading-tight group-hover:text-[#FF9500] transition text-center">{feat.label}</p>
+                  <p className="text-sm font-bold text-white leading-tight group-hover:text-primary transition text-center">{feat.label}</p>
                 </button>
               ))}
             </div>
@@ -1005,25 +1090,25 @@ export default function Home() {
           {(recommendedVideos.length > 0 || videoResults.length > 0) && (
             <section className="space-y-4 pt-4">
               <div className="flex items-center space-x-2">
-                <Star className="w-5 h-5 text-[#FF9500] fill-[#FF9500]" />
+                <Star className="w-5 h-5 text-primary fill-primary" />
                 <h3 className="text-lg font-bold text-white md:text-xl">Recommended for You</h3>
               </div>
-              <div className="bg-[#131826] border border-[#1F273B] rounded-[20px] overflow-hidden">
+              <div className="bg-card border border-border rounded-[20px] overflow-hidden">
                 {((recommendedVideos.length > 0 ? recommendedVideos : videoResults).slice(0, 1)).map((vid, idx) => (
                   <div key={vid.id} className="relative aspect-video">
                     <img src={vid.thumbnail} alt={vid.title} className="w-full h-full object-cover" loading="lazy" />
                     <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
-                      <div className="w-16 h-16 rounded-full bg-[#FF9500] flex items-center justify-center text-white shadow-lg">
+                      <div className="w-16 h-16 rounded-full bg-primary flex items-center justify-center text-primary-foreground shadow-lg">
                         <Play className="w-6 h-6 fill-white ml-1" />
                       </div>
                     </div>
                     <div className="absolute bottom-0 left-0 right-0 p-4 bg-gradient-to-t from-black/90 to-transparent">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-2">
-                          <Video className="w-4 h-4 text-red-500 fill-red-500" />
-                          <span className="text-xs font-medium text-white">YouTube</span>
+                          <Video className="w-4 h-4 text-primary fill-primary" />
+                          <span className="text-xs font-medium text-foreground">YouTube</span>
                         </div>
-                        <span className="bg-[#FF9500] text-white text-xs font-bold px-2 py-1 rounded-full">Chapter 1</span>
+                        <span className="bg-primary text-primary-foreground text-xs font-bold px-2 py-1 rounded-full">Chapter 1</span>
                       </div>
                       <p className="text-sm font-semibold text-white mt-2 line-clamp-1">{vid.title}</p>
                       <p className="text-xs text-slate-400 line-clamp-1">{vid.channelTitle}</p>
@@ -1037,16 +1122,16 @@ export default function Home() {
           {/* Quick AI Help */}
           <section className="space-y-4 pt-4">
             <div className="flex items-center space-x-2">
-              <Zap className="w-5 h-5 text-[#FF9500]" />
+              <Zap className="w-5 h-5 text-primary" />
               <h3 className="text-lg font-bold text-white md:text-xl">Quick AI Help</h3>
             </div>
             <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
               {[
-                { id: 'explain', label: 'Explain', icon: Lightbulb, color: 'bg-yellow-500/20 text-yellow-500' },
-                { id: 'solve', label: 'Solve', icon: Calculator, color: 'bg-blue-500/20 text-blue-500' },
-                { id: 'summarize', label: 'Summarize', icon: FileText, color: 'bg-emerald-500/20 text-emerald-500' },
-                { id: 'quiz', label: 'Quiz Me', icon: HelpCircle, color: 'bg-purple-500/20 text-purple-500' },
-                { id: 'plan', label: 'Study Plan', icon: Calendar, color: 'bg-pink-500/20 text-pink-500' },
+                { id: 'explain', label: 'Explain', icon: Lightbulb, color: 'bg-primary/20 text-primary' },
+                { id: 'solve', label: 'Solve', icon: Calculator, color: 'bg-primary/20 text-primary' },
+                { id: 'summarize', label: 'Summarize', icon: FileText, color: 'bg-primary/20 text-primary' },
+                { id: 'quiz', label: 'Quiz Me', icon: HelpCircle, color: 'bg-accent/20 text-accent' },
+                { id: 'plan', label: 'Study Plan', icon: Calendar, color: 'bg-accent/20 text-accent' },
               ].map((mode) => (
                 <button
                   key={mode.id}
@@ -1054,7 +1139,7 @@ export default function Home() {
                     setHasSearched(true);
                     setActiveTab('questions');
                   }}
-                  className="flex-shrink-0 w-[68px] flex flex-col items-center space-y-2 px-3 py-4 bg-[#131826] border border-[#1F273B] rounded-[16px] hover:border-[#FF9500]/30 transition active:scale-95 cursor-pointer"
+                  className="flex-shrink-0 w-[68px] flex flex-col items-center space-y-2 px-3 py-4 bg-card border border-border rounded-[16px] hover:border-primary/30 transition active:scale-95 cursor-pointer"
                 >
                   <div className={cn('w-10 h-10 rounded-xl flex items-center justify-center', mode.color)}>
                     <mode.icon className="w-5 h-5" />
@@ -1067,7 +1152,7 @@ export default function Home() {
         </main>
 
         {/* Floating Pill Bottom Navigation */}
-        <nav className="md:hidden fixed bottom-4 left-4 right-4 bg-[#131826] border border-[#1F273B] h-16 rounded-[28px] shadow-2xl z-50 flex items-center justify-around px-1 landscape-nav-hide" id="landing-bottom-nav">
+        <nav className="md:hidden fixed bottom-4 left-4 right-4 bg-card border border-border h-16 rounded-[28px] shadow-2xl z-50 flex items-center justify-around px-1 landscape-nav-hide" id="landing-bottom-nav">
           {MOBILE_TABS.map((item) => {
             const isActive = activeTab === item.id;
             return (
@@ -1080,14 +1165,14 @@ export default function Home() {
                 className={cn(
                   'relative flex flex-col items-center space-y-1 py-2 px-3 rounded-[20px] transition-all duration-300 active:scale-90 cursor-pointer min-w-[60px]',
                   isActive
-                    ? 'bg-gradient-to-t from-[#FF9500]/30 to-[#FF9500]/10 text-[#FF9500] border border-[#FF9500]/30 shadow-lg shadow-[#FF9500]/20'
-                    : 'text-slate-500 hover:text-slate-300'
+                    ? 'bg-gradient-to-t from-primary/30 to-primary/10 text-primary border border-primary/30 shadow-lg shadow-primary/20'
+                    : 'text-muted-foreground hover:text-foreground'
                 )}
               >
                 <div className="relative">
-                  <item.icon className={cn('w-5 h-5 md:w-6 md:h-6 nav-icon', isActive ? 'text-[#FF9500]' : '')} />
+                  <item.icon className={cn('w-5 h-5 md:w-6 md:h-6 nav-icon', isActive ? 'text-primary' : '')} />
                   {isActive && (
-                    <span className="absolute -top-1 -right-1 w-2 h-2 bg-[#FF9500] rounded-full nav-indicator" />
+                    <span className="absolute -top-1 -right-1 w-2 h-2 bg-primary rounded-full nav-indicator" />
                   )}
                 </div>
                 <span className="text-[10px] font-bold leading-none nav-label">{item.label}</span>
@@ -1097,7 +1182,7 @@ export default function Home() {
         </nav>
 
         {/* Landscape Compact Bottom Navigation */}
-        <nav className="md:hidden fixed bottom-2 left-4 right-4 bg-[#131826] border border-[#1F273B] h-12 rounded-[20px] shadow-2xl z-50 flex items-center justify-around px-1 landscape-nav-compact hidden" id="landing-bottom-nav-landscape">
+        <nav className="md:hidden fixed bottom-2 left-4 right-4 bg-card border border-border h-12 rounded-[20px] shadow-2xl z-50 flex items-center justify-around px-1 landscape-nav-compact hidden" id="landing-bottom-nav-landscape">
           {MOBILE_TABS.map((item) => {
             const isActive = activeTab === item.id;
             return (
@@ -1110,14 +1195,14 @@ export default function Home() {
                 className={cn(
                   'relative flex flex-col items-center space-y-0.5 py-1 px-2 rounded-[16px] transition-all duration-300 active:scale-90 cursor-pointer min-w-[50px]',
                   isActive
-                    ? 'bg-gradient-to-t from-[#FF9500]/30 to-[#FF9500]/10 text-[#FF9500] border border-[#FF9500]/30 shadow-lg shadow-[#FF9500]/20'
-                    : 'text-slate-500 hover:text-slate-300'
+                    ? 'bg-gradient-to-t from-primary/30 to-primary/10 text-primary border border-primary/30 shadow-lg shadow-primary/20'
+                    : 'text-muted-foreground hover:text-foreground'
                 )}
               >
                 <div className="relative">
-                  <item.icon className={cn('nav-icon', isActive ? 'text-[#FF9500]' : '')} />
+                  <item.icon className={cn('nav-icon', isActive ? 'text-primary' : '')} />
                   {isActive && (
-                    <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-[#FF9500] rounded-full nav-indicator" />
+                    <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-primary rounded-full nav-indicator" />
                   )}
                 </div>
                 <span className="nav-label">{item.label}</span>
@@ -1130,28 +1215,28 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-[#050914] text-slate-100 font-sans selection:bg-orange-500 selection:text-white flex flex-col">
+    <div className="min-h-screen bg-background text-foreground font-sans selection:bg-primary selection:text-primary-foreground flex flex-col">
       {/* Header */}
-      <header className="border-b border-slate-800 bg-slate-900/85 backdrop-blur sticky top-0 z-50 shadow-md safe-area-inset-top">
+      <header className="border-b border-border bg-card/85 backdrop-blur sticky top-0 z-50 shadow-md safe-area-inset-top">
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center space-x-3 cursor-pointer" onClick={() => { setHasSearched(false); setTopic(''); }}>
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-orange-500 to-amber-400 flex items-center justify-center shadow-lg shadow-orange-500/20">
-              <Sparkles className="w-6 h-6 text-white" />
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-primary to-accent flex items-center justify-center shadow-lg shadow-primary/20">
+              <Sparkles className="w-6 h-6 text-primary-foreground" />
             </div>
             <div>
-              <h1 className="text-xl font-bold bg-gradient-to-r from-orange-400 to-amber-300 bg-clip-text text-transparent">
-                Akshsam AI <span className="text-xs px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 font-normal ml-1">India Edition 🇮🇳</span>
+              <h1 className="text-xl font-bold bg-gradient-to-r from-primary to-accent bg-clip-text text-transparent">
+                Akshsam AI <span className="text-xs px-2 py-0.5 rounded bg-primary/20 text-primary font-normal ml-1">India Edition 🇮🇳</span>
               </h1>
-              <p className="text-xs text-slate-400">Smart Exam Prep &amp; Video Intelligence</p>
+              <p className="text-xs text-muted-foreground">Smart Exam Prep &amp; Video Intelligence</p>
             </div>
           </div>
 
           <div className="flex items-center space-x-4">
-            <span className="text-xs text-slate-400 hidden sm:inline">Target:</span>
-            <select value={examType} onChange={e => setExamType(e.target.value)} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-orange-500">
+            <span className="text-xs text-muted-foreground hidden sm:inline">Target:</span>
+            <select value={examType} onChange={e => setExamType(e.target.value)} className="bg-card border border-border rounded-lg px-3 py-1.5 text-xs text-foreground focus:outline-none focus:border-primary">
               {EXAM_TYPES.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
             </select>
-            {!online && <span className="flex items-center space-x-1 text-xs text-red-400"><WifiOff className="w-3 h-3" /><span>Offline</span></span>}
+            {!online && <span className="flex items-center space-x-1 text-xs text-destructive"><WifiOff className="w-3 h-3" /><span>Offline</span></span>}
           </div>
         </div>
       </header>
@@ -1159,12 +1244,12 @@ export default function Home() {
       {/* Main Content */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 py-6 flex flex-col pb-24 md:pb-0 landscape-padding">
         {/* Search Header Bar */}
-        <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4 animate-fade-in">
+        <div className="bg-card border border-border p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4 animate-fade-in">
           <div className="flex items-center space-x-3 min-w-0">
-            <div className="w-10 h-10 rounded-lg bg-orange-500/20 flex items-center justify-center text-orange-400 font-bold shrink-0">🎯</div>
+            <div className="w-10 h-10 rounded-lg bg-primary/20 flex items-center justify-center text-primary font-bold shrink-0">🎯</div>
             <div className="min-w-0">
-              <h3 className="text-lg font-bold text-white truncate">Topic: {searchQuery}</h3>
-              <p className="text-xs text-slate-400 truncate">Targeting {examType} • Analyzed top YouTube videos &amp; web sources</p>
+              <h3 className="text-lg font-bold text-foreground truncate">Topic: {searchQuery}</h3>
+              <p className="text-xs text-muted-foreground truncate">Targeting {examType} • Analyzed top YouTube videos &amp; web sources</p>
             </div>
           </div>
           <div className="flex items-center space-x-2">
@@ -1172,13 +1257,13 @@ export default function Home() {
             {isMobile && (
               <button
                 onClick={() => setShowSideDrawer(true)}
-                className="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 flex items-center justify-center text-slate-300 hover:text-white transition"
+                className="w-10 h-10 rounded-xl bg-card hover:bg-muted border border-border flex items-center justify-center text-muted-foreground hover:text-foreground transition"
                 aria-label="Open navigation menu"
               >
                 <Menu className="w-5 h-5" />
               </button>
             )}
-            <button onClick={() => setHasSearched(false)} className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-lg border border-slate-700 transition whitespace-nowrap">
+            <button onClick={() => setHasSearched(false)} className="text-xs bg-card hover:bg-muted text-muted-foreground px-4 py-2 rounded-lg border border-border transition whitespace-nowrap">
               Search Another Topic
             </button>
           </div>
@@ -1186,15 +1271,15 @@ export default function Home() {
 
         {/* Desktop Tabs */}
         {!isMobile && (
-          <div className="flex space-x-2 border-b border-slate-800 pb-2 overflow-x-auto animate-slide-in-up" role="tablist">
+          <div className="flex space-x-2 border-b border-border pb-2 overflow-x-auto animate-slide-in-up" role="tablist">
             {TABS.map(tab => {
               const Icon = tab.icon;
               return (
                 <button
                   key={tab.id} onClick={() => setActiveTab(tab.id)} role="tab" aria-selected={activeTab === tab.id}
                   className={cn('flex items-center space-x-2 px-4 py-2 rounded-xl text-sm font-medium transition whitespace-nowrap cursor-pointer', activeTab === tab.id
-                    ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/20'
-                    : 'text-slate-400 hover:text-white hover:bg-slate-900')}
+                    ? 'bg-primary text-primary-foreground shadow-lg shadow-primary/20'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-card')}
                 >
                   <Icon className="w-4 h-4" aria-hidden="true" />
                   <span>{tab.label}</span>
@@ -1220,22 +1305,22 @@ export default function Home() {
           {activeTab === 'overview' && (
             <div className="space-y-6">
               {/* Web Results */}
-              <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
-                <div className="p-4 border-b border-slate-800 flex items-center justify-between">
-                  <h4 className="text-md font-semibold text-white flex items-center space-x-2"><span>🌐 Top Google Sources &amp; Articles</span></h4>
-                  <span className="text-xs text-slate-400">{webResults.length} results</span>
+              <div className="bg-card border border-border rounded-2xl overflow-hidden">
+                <div className="p-4 border-b border-border flex items-center justify-between">
+                  <h4 className="text-md font-semibold text-foreground flex items-center space-x-2"><span>🌐 Top Google Sources &amp; Articles</span></h4>
+                  <span className="text-xs text-muted-foreground">{webResults.length} results</span>
                 </div>
                 {webResults.length > 0 ? (
-                  <div className="divide-y divide-slate-800">
+                  <div className="divide-y divide-border">
                     {webResults.map((res, idx) => (
-                      <div key={idx} className="p-4 hover:bg-slate-800/50 transition">
+                      <div key={idx} className="p-4 hover:bg-muted/30 transition">
                         <div className="flex items-start justify-between gap-3">
                           <div className="flex-1 min-w-0">
-                            <span className="text-xs text-orange-400 font-medium">{res.source}</span>
-                            <h5 className="font-semibold text-white text-sm mt-1 line-clamp-2">{res.title}</h5>
-                            <p className="text-xs text-slate-400 mt-2 line-clamp-2">{res.snippet}</p>
+                            <span className="text-xs text-primary font-medium">{res.source}</span>
+                            <h5 className="font-semibold text-foreground text-sm mt-1 line-clamp-2">{res.title}</h5>
+                            <p className="text-xs text-muted-foreground mt-2 line-clamp-2">{res.snippet}</p>
                           </div>
-                          <a href={res.url} target="_blank" rel="noreferrer" className="inline-flex items-center space-x-1 text-xs text-orange-400 hover:text-orange-300 mt-3 font-medium shrink-0 whitespace-nowrap">
+                          <a href={res.url} target="_blank" rel="noreferrer" className="inline-flex items-center space-x-1 text-xs text-primary hover:text-accent mt-3 font-medium shrink-0 whitespace-nowrap">
                             <span>Visit Source</span>
                             <ExternalLink className="w-3 h-3" />
                           </a>
@@ -1244,7 +1329,7 @@ export default function Home() {
                     ))}
                   </div>
                 ) : (
-                  <div className="p-8 text-center text-slate-500"><p>No web results found. Try a different topic.</p></div>
+                  <div className="p-8 text-center text-muted-foreground"><p>No web results found. Try a different topic.</p></div>
                 )}
               </div>
 
@@ -1252,25 +1337,25 @@ export default function Home() {
               <AdBanner adSlot="2345678901" />
 
               {/* Exam Strategy */}
-              <div className="bg-slate-900 border border-slate-800 p-6 rounded-2xl space-y-4">
-                <h4 className="text-md font-semibold text-white flex items-center space-x-2"><span>📊 Exam Weightage &amp; Strategy</span></h4>
+              <div className="bg-card border border-border p-6 rounded-2xl space-y-4">
+                <h4 className="text-md font-semibold text-foreground flex items-center space-x-2"><span>📊 Exam Weightage &amp; Strategy</span></h4>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="bg-slate-800/50 p-4 rounded-xl border border-slate-700/50">
-                    <p className="text-xs text-slate-400 uppercase tracking-wider">Exam Frequency</p>
-                    <p className="text-lg font-bold text-orange-400 mt-1">Very High (Every Year)</p>
+                  <div className="bg-muted/30 p-4 rounded-xl border border-border">
+                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Exam Frequency</p>
+                    <p className="text-lg font-bold text-primary mt-1">Very High (Every Year)</p>
                   </div>
-                  <div className="bg-slate-800/50 p-4 rounded-xl border border-slate-700/50">
-                    <p className="text-xs text-slate-400 uppercase tracking-wider">Avg. Marks Weightage</p>
-                    <p className="text-lg font-bold text-amber-400 mt-1">4 - 8 Marks</p>
+                  <div className="bg-muted/30 p-4 rounded-xl border border-border">
+                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Avg. Marks Weightage</p>
+                    <p className="text-lg font-bold text-accent mt-1">4 - 8 Marks</p>
                   </div>
-                  <div className="bg-slate-800/50 p-4 rounded-xl border border-slate-700/50">
-                    <p className="text-xs text-slate-400 uppercase tracking-wider">Difficulty</p>
-                    <p className="text-lg font-bold text-yellow-400 mt-1">Moderate to Advanced</p>
+                  <div className="bg-muted/30 p-4 rounded-xl border border-border">
+                    <p className="text-xs text-muted-foreground uppercase tracking-wider">Difficulty</p>
+                    <p className="text-lg font-bold text-accent mt-1">Moderate to Advanced</p>
                   </div>
                 </div>
-                <div className="pt-2 border-t border-slate-800">
-                  <h5 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Recommended Strategy</h5>
-                  <p className="text-xs text-slate-300 leading-relaxed">
+                <div className="pt-2 border-t border-border">
+                  <h5 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Recommended Strategy</h5>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
                     Focus heavily on formula derivation and numerical shortcuts demonstrated in Physics Wallah &amp; Unacademy lectures. Practice at least 15 previous year questions to master pattern recognition.
                   </p>
                 </div>
@@ -1282,7 +1367,7 @@ export default function Home() {
           {activeTab === 'videos' && (
             <div className="space-y-6">
               <div className="flex items-center justify-between">
-                <h4 className="text-md font-semibold text-white">📺 Analyzed Indian Educational Videos</h4>
+                <h4 className="text-md font-semibold text-foreground">📺 Analyzed Indian Educational Videos</h4>
               </div>
 
               {videoResults.length > 0 ? (
@@ -1295,8 +1380,8 @@ export default function Home() {
                       {(recommendedVideos.length > 0 || videoResults.length > 0) && (
                         <section className="space-y-3 animate-fade-in-up">
                           <div className="flex items-center justify-between">
-                            <h4 className="text-base font-bold text-white flex items-center space-x-2">
-                              <Sparkles className="w-4 h-4 text-orange-500" />
+                            <h4 className="text-base font-bold text-foreground flex items-center space-x-2">
+                              <Sparkles className="w-4 h-4 text-primary" />
                               <span>Recommended for You</span>
                             </h4>
                           </div>
@@ -1312,8 +1397,8 @@ export default function Home() {
                       {recentlyPlayed.length > 0 && (
                         <section className="space-y-3 animate-fade-in-up">
                           <div className="flex items-center justify-between">
-                            <h4 className="text-base font-bold text-white flex items-center space-x-2">
-                              <Play className="w-4 h-4 text-emerald-500" />
+                            <h4 className="text-base font-bold text-foreground flex items-center space-x-2">
+                              <Play className="w-4 h-4 text-primary" />
                               <span>Continue Watching</span>
                             </h4>
                           </div>
@@ -1328,8 +1413,8 @@ export default function Home() {
                       {/* More Videos */}
                       <section className="space-y-3 animate-fade-in-up">
                         <div className="flex items-center justify-between">
-                          <h4 className="text-base font-bold text-white flex items-center space-x-2">
-                            <Video className="w-4 h-4 text-slate-400" />
+                          <h4 className="text-base font-bold text-foreground flex items-center space-x-2">
+                            <Video className="w-4 h-4 text-muted-foreground" />
                             <span>More Videos ({videoResults.length})</span>
                           </h4>
                         </div>
@@ -1346,8 +1431,8 @@ export default function Home() {
                       {/* Recommended for You */}
                       {(recommendedVideos.length > 0 || videoResults.length > 0) && (
                         <section className="col-span-full space-y-3 animate-fade-in-up">
-                          <h4 className="text-base font-bold text-white flex items-center space-x-2">
-                            <Sparkles className="w-4 h-4 text-orange-500" />
+                          <h4 className="text-base font-bold text-foreground flex items-center space-x-2">
+                            <Sparkles className="w-4 h-4 text-primary" />
                             <span>Recommended for You</span>
                           </h4>
                           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -1361,8 +1446,8 @@ export default function Home() {
                       {/* Continue Watching */}
                       {recentlyPlayed.length > 0 && (
                         <section className="col-span-full space-y-3 animate-fade-in-up">
-                          <h4 className="text-base font-bold text-white flex items-center space-x-2">
-                            <Play className="w-4 h-4 text-emerald-500" />
+                          <h4 className="text-base font-bold text-foreground flex items-center space-x-2">
+                            <Play className="w-4 h-4 text-primary" />
                             <span>Continue Watching</span>
                           </h4>
                           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -1375,8 +1460,8 @@ export default function Home() {
 
                       {/* More Videos */}
                       <section className="col-span-full space-y-3 animate-fade-in-up">
-                        <h4 className="text-base font-bold text-white flex items-center space-x-2">
-                          <Video className="w-4 h-4 text-slate-400" />
+                        <h4 className="text-base font-bold text-foreground flex items-center space-x-2">
+                          <Video className="w-4 h-4 text-muted-foreground" />
                           <span>More Videos ({videoResults.length})</span>
                         </h4>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -1392,7 +1477,7 @@ export default function Home() {
                   <AdBanner adSlot="3456789012" />
                 </>
               ) : (
-                <div className="text-center text-slate-500 py-12"><p>No videos found for this topic.</p></div>
+                <div className="text-center text-muted-foreground py-12"><p>No videos found for this topic.</p></div>
               )}
 
               {/* YouTube-style Sticky Video Player */}
@@ -1410,9 +1495,9 @@ export default function Home() {
 
           {/* NOTES TAB */}
           {activeTab === 'notes' && (
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden max-w-4xl mx-auto animate-fade-in">
-              <div className="p-4 sm:p-6 border-b border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-                <h3 className="text-xl font-bold text-white">AI-Generated Revision Notes</h3>
+            <div className="bg-card border border-border rounded-2xl overflow-hidden max-w-4xl mx-auto animate-fade-in">
+              <div className="p-4 sm:p-6 border-b border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <h3 className="text-xl font-bold text-foreground">AI-Generated Revision Notes</h3>
                 <div className="flex flex-wrap items-center gap-2">
                   {notes.loaded && notes.sourcesUsed && notes.sourcesUsed.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 mb-2 sm:mb-0" style={{maxWidth: '100%'}}>
@@ -1422,8 +1507,8 @@ export default function Home() {
                           <span key={idx} className={cn(
                             'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium transition',
                             isOfficial
-                              ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30'
-                              : 'bg-slate-800 text-slate-300 border border-slate-700 hover:border-orange-500/30'
+                              ? 'bg-primary/20 text-primary border border-primary/30'
+                              : 'bg-muted text-muted-foreground border border-border hover:border-primary/30'
                           )}>
                             {isOfficial && <span className="text-[9px]">🏛️</span>}
                             {src.source}
@@ -1431,7 +1516,7 @@ export default function Home() {
                         );
                       })}
                       {notes.sourcesUsed.length > 6 && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-800 text-slate-400 border border-slate-700">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-muted text-muted-foreground border border-border">
                           +{notes.sourcesUsed.length - 6} more
                         </span>
                       )}
@@ -1439,13 +1524,13 @@ export default function Home() {
                   )}
                   {notes.loaded && (
                     <>
-                      <p className="text-xs text-slate-400 hidden sm:block">
+                      <p className="text-xs text-muted-foreground hidden sm:block">
                         {videoAnalysis?.source ? `Video Analysis: ${videoAnalysis.source}` : 'Wikipedia base + Indian exam pattern structuring + NCERT/CBSE Official'}
                       </p>
-                      <button onClick={handleDownloadPDFNotes} className="text-xs bg-orange-500/20 text-orange-300 hover:bg-orange-500/30 px-3 py-1.5 rounded-lg border border-orange-500/30 transition flex items-center space-x-1">
+                      <button onClick={handleDownloadPDFNotes} className="text-xs bg-primary/20 text-primary hover:bg-primary/30 px-3 py-1.5 rounded-lg border border-primary/30 transition flex items-center space-x-1">
                         <Download className="w-3 h-3" /><span>Download PDF</span>
                       </button>
-                      <button onClick={() => { const q = prompt('Ask AI about this topic or notes (e.g. "Explain Newton\'s 2nd law in simpler terms"):'); if (q) handleAskTopicAI(q); }} className="text-xs bg-slate-800 text-slate-300 hover:bg-slate-700 px-3 py-1.5 rounded-lg border border-slate-700 transition flex items-center space-x-1">
+                      <button onClick={() => { const q = prompt('Ask AI about this topic or notes (e.g. "Explain Newton\'s 2nd law in simpler terms"):'); if (q) handleAskTopicAI(q); }} className="text-xs bg-muted text-muted-foreground hover:bg-muted/50 px-3 py-1.5 rounded-lg border border-border transition flex items-center space-x-1">
                         <Lightbulb className="w-3 h-3" /><span>Ask AI</span>
                       </button>
                     </>
@@ -1454,12 +1539,12 @@ export default function Home() {
               </div>
 
               {(topicQA.question || topicQA.loading) && (
-                <div className="mx-4 sm:mx-6 mt-4 mb-4 bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-2 animate-fade-in-up">
-                  <div className="flex items-center space-x-2"><span className="text-xs font-semibold text-orange-300">Q:</span><span className="text-xs text-slate-200">{topicQA.question}</span></div>
+                <div className="mx-4 sm:mx-6 mt-4 mb-4 bg-muted/20 border border-border rounded-xl p-4 space-y-2 animate-fade-in-up">
+                  <div className="flex items-center space-x-2"><span className="text-xs font-semibold text-primary">Q:</span><span className="text-xs text-foreground">{topicQA.question}</span></div>
                   {topicQA.loading ? (
-                    <div className="flex items-center space-x-2 text-xs text-slate-400"><Loader2 className="w-3 h-3 animate-spin" /><span>Thinking…</span></div>
+                    <div className="flex items-center space-x-2 text-xs text-muted-foreground"><Loader2 className="w-3 h-3 animate-spin" /><span>Thinking…</span></div>
                   ) : (
-                    <div className="prose prose-invert prose-sm max-w-none text-slate-300 whitespace-pre-line text-xs leading-relaxed">
+                    <div className="prose prose-invert prose-sm max-w-none text-muted-foreground whitespace-pre-line text-xs leading-relaxed">
                       <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
                         {topicQA.answer}
                       </ReactMarkdown>
@@ -1470,16 +1555,16 @@ export default function Home() {
 
               <div className="p-4 sm:p-6">
                 {notes.loaded ? (
-                  <div className="prose prose-invert max-w-none text-slate-300 space-y-4 text-sm leading-relaxed whitespace-pre-line">
+                  <div className="prose prose-invert max-w-none text-muted-foreground space-y-4 text-sm leading-relaxed whitespace-pre-line">
                     <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
                       {notes.content}
                     </ReactMarkdown>
                   </div>
                 ) : (
-                  <div className="text-slate-500 italic p-8 text-center">
+                  <div className="text-muted-foreground italic p-8 text-center">
                     <p>Generating structured exam notes for <strong>{searchQuery}</strong>...</p>
                     <p className="mt-4">This uses Wikipedia as base + Indian exam pattern structuring into sections:</p>
-                    <ul className="list-disc list-inside space-y-2 text-slate-400 mt-2 text-left max-w-xs mx-auto">
+                    <ul className="list-disc list-inside space-y-2 text-muted-foreground mt-2 text-left max-w-xs mx-auto">
                       <li>Core Definition &amp; Formulae</li>
                       <li>Exam Patterns &amp; Weightage</li>
                       <li>Solved Example Approach</li>
@@ -1506,11 +1591,11 @@ export default function Home() {
               <section className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
-                    <Zap className="w-5 h-5 text-orange-500 fill-orange-500" />
-                    <h3 className="text-lg font-bold text-white md:text-xl">Quick AI Help</h3>
+                    <Zap className="w-5 h-5 text-primary fill-primary" />
+                    <h3 className="text-lg font-bold text-foreground md:text-xl">Quick AI Help</h3>
                   </div>
                 </div>
-                <p className="text-xs text-slate-500 font-medium">Choose your learning mode:</p>
+                <p className="text-xs text-muted-foreground font-medium">Choose your learning mode:</p>
                 <div className="overflow-x-auto no-scrollbar pb-2 -mx-4 px-4 md:mx-0 md:px-0 md:grid md:grid-cols-5 md:gap-4">
                   <div className="flex gap-3 min-w-max md:flex-col md:min-w-0">
                     {[
@@ -1523,22 +1608,22 @@ export default function Home() {
                       <button
                         key={m.mode}
                         onClick={() => handleQuickAIHelp(m.mode)}
-                        className="flex-shrink-0 w-[130px] md:w-full group bg-slate-900/40 border border-slate-800/60 rounded-2xl p-4 flex flex-col space-y-3 hover:border-orange-500/30 transition active:scale-95 cursor-pointer"
+                        className="flex-shrink-0 w-[130px] md:w-full group bg-muted/30 border border-border rounded-2xl p-4 flex flex-col space-y-3 hover:border-primary/30 transition active:scale-95 cursor-pointer"
                       >
-                        <div className="w-10 h-10 rounded-xl bg-orange-500/20 flex items-center justify-center text-orange-500 group-hover:bg-orange-500/30 transition">
+                        <div className="w-10 h-10 rounded-xl bg-primary/20 flex items-center justify-center text-primary group-hover:bg-primary/30 transition">
                           <m.icon className="w-5 h-5" />
                         </div>
                         <div className="space-y-1 text-left">
-                          <p className="text-sm font-bold text-white leading-tight group-hover:text-orange-400 transition">{m.label}</p>
-                          <p className="text-xs text-slate-500 font-medium">{m.desc}</p>
+                          <p className="text-sm font-bold text-foreground leading-tight group-hover:text-primary transition">{m.label}</p>
+                          <p className="text-xs text-muted-foreground font-medium">{m.desc}</p>
                         </div>
                         {quickAIHelpMode === m.mode && quickAIHelpResult && (
-                          <div className="absolute inset-0 bg-slate-950/95 rounded-2xl p-4 z-10 border border-orange-500/30">
+                          <div className="absolute inset-0 bg-muted/50 rounded-2xl p-4 z-10 border border-primary/30">
                             <div className="flex items-center justify-between mb-2">
-                              <span className="text-xs font-bold text-orange-400">{m.label} Mode</span>
-                              <button onClick={() => setQuickAIHelpResult('')} className="text-slate-500 hover:text-white"><X className="w-4 h-4" /></button>
+                              <span className="text-xs font-bold text-primary">{m.label} Mode</span>
+                              <button onClick={() => setQuickAIHelpResult('')} className="text-muted-foreground hover:text-foreground"><X className="w-4 h-4" /></button>
                             </div>
-                            <div className="prose prose-invert prose-sm max-w-none text-slate-300 text-xs leading-relaxed max-h-60 overflow-y-auto">
+                            <div className="prose prose-invert prose-sm max-w-none text-muted-foreground text-xs leading-relaxed max-h-60 overflow-y-auto">
                               <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
                                 {quickAIHelpResult}
                               </ReactMarkdown>
@@ -1551,17 +1636,17 @@ export default function Home() {
                 </div>
                 {quickAIHelpLoading && (
                   <div className="flex items-center justify-center py-4">
-                    <Loader2 className="w-6 h-6 animate-spin text-orange-500" />
-                    <span className="ml-2 text-sm text-slate-400">AI is thinking...</span>
+                    <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                    <span className="ml-2 text-sm text-muted-foreground">AI is thinking...</span>
                   </div>
                 )}
                 {quickAIHelpResult && quickAIHelpMode && !quickAIHelpLoading && (
-                  <div className="bg-slate-900 border border-orange-500/30 rounded-2xl p-4 space-y-3 animate-fade-in">
+                  <div className="bg-card border border-primary/30 rounded-2xl p-4 space-y-3 animate-fade-in">
                     <div className="flex items-center justify-between">
-                      <span className="text-sm font-bold text-orange-400">{quickAIHelpMode === 'teach' ? 'Teach Me' : quickAIHelpMode === 'hint' ? 'Strategic Hint' : quickAIHelpMode === 'stepwise' ? 'Stepwise Solution' : quickAIHelpMode === 'quiz' ? 'Quiz Me' : 'Quick Revision'}</span>
-                      <button onClick={() => setQuickAIHelpResult('')} className="text-slate-500 hover:text-white"><X className="w-4 h-4" /></button>
+                      <span className="text-sm font-bold text-primary">{quickAIHelpMode === 'teach' ? 'Teach Me' : quickAIHelpMode === 'hint' ? 'Strategic Hint' : quickAIHelpMode === 'stepwise' ? 'Stepwise Solution' : quickAIHelpMode === 'quiz' ? 'Quiz Me' : 'Quick Revision'}</span>
+                      <button onClick={() => setQuickAIHelpResult('')} className="text-muted-foreground hover:text-foreground"><X className="w-4 h-4" /></button>
                     </div>
-                    <div className="prose prose-invert prose-sm max-w-none text-slate-300 text-sm leading-relaxed">
+                    <div className="prose prose-invert prose-sm max-w-none text-muted-foreground text-sm leading-relaxed">
                       <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
                         {quickAIHelpResult}
                       </ReactMarkdown>
@@ -1576,8 +1661,8 @@ export default function Home() {
               {/* Regular PYQ Questions (existing) */}
               <section className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-md font-semibold text-white">🎯 Most Expected Exam Questions (PYQ Based)</h4>
-                  <button onClick={handleRegenerateQuestions} disabled={regenerating} className="bg-orange-500/10 text-orange-300 hover:bg-orange-500/20 border border-orange-500/30 px-4 py-2 rounded-lg text-xs font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1">
+                  <h4 className="text-md font-semibold text-foreground">🎯 Most Expected Exam Questions (PYQ Based)</h4>
+                  <button onClick={handleRegenerateQuestions} disabled={regenerating} className="bg-primary/10 text-primary hover:bg-primary/20 border border-primary/30 px-4 py-2 rounded-lg text-xs font-medium transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-1">
                     {regenerating ? <RefreshCw className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
                     Generate More PYQs
                   </button>
@@ -1591,13 +1676,13 @@ export default function Home() {
                     const isExpanded = expandedSections[`q-${q.id}`];
 
                     return (
-                      <div key={q.id} className="bg-slate-900 border border-slate-800 p-4 sm:p-6 rounded-xl space-y-4 animate-fade-in-up">
+                      <div key={q.id} className="bg-card border border-border p-4 sm:p-6 rounded-xl space-y-4 animate-fade-in-up">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs px-2.5 py-1 rounded-full bg-orange-500/20 text-orange-300 font-semibold">
+                          <span className="text-xs px-2.5 py-1 rounded-full bg-primary/20 text-primary font-semibold">
                             Weightage: {q.marks} Marks ({q.importance} Importance)
                           </span>
                           {q.source && (
-                            <span className="text-xs px-2.5 py-1 rounded-full bg-blue-900/30 text-blue-300 font-semibold border border-blue-500/20">
+                            <span className="text-xs px-2.5 py-1 rounded-full bg-primary/20 text-primary font-semibold border border-primary/30">
                               Source: {q.source}
                             </span>
                           )}
@@ -1605,7 +1690,7 @@ export default function Home() {
                             {q.type}
                           </span>
                         </div>
-                        <h5 className="font-semibold text-white text-base">{q.question}</h5>
+                        <h5 className="font-semibold text-foreground text-base">{q.question}</h5>
 
                         {/* MCQ */}
                         {q.type === 'mcq' && (
@@ -1614,8 +1699,8 @@ export default function Home() {
                               const isSelected = selected === opt;
                               return (
                                 <div key={i} onClick={() => handleSelectOption(q.id, opt)} className={cn('cursor-pointer px-3 py-3 rounded-lg text-sm transition border', isSelected
-                                  ? 'bg-orange-500/20 border-orange-400 text-white'
-                                  : 'bg-slate-800/60 border-slate-700/60 text-slate-300 hover:border-orange-500/50 hover:text-orange-300')}>
+                                  ? 'bg-primary/20 border-primary text-foreground'
+                                  : 'bg-muted/30 border-border text-muted-foreground hover:border-primary/50 hover:text-primary')}>
                                   {opt}
                                 </div>
                               );
@@ -1631,9 +1716,9 @@ export default function Home() {
                               onChange={e => setUserAnswers(prev => ({ ...prev, [q.id]: e.target.value }))}
                               placeholder={q.type === 'numerical' ? 'e.g. 0.45 A' : 'Write your answer here...'}
                               rows={q.type === 'long-answer' || q.type === 'descriptive' ? 4 : 2}
-                              className="w-full min-h-[80px] bg-slate-800/60 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-orange-500 transition"
+                              className="w-full min-h-[80px] bg-muted/30 border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:border-primary transition"
                             />
-                            <p className="text-[10px] text-slate-500 mt-1">
+                            <p className="text-[10px] text-muted-foreground mt-1">
                               {q.type === 'numerical'
                                 ? 'Include units (e.g. 0.45 A). You will self-assess against the reference answer.'
                                 : 'Type your answer, then submit — the reference answer will be revealed so you can compare.'}
@@ -1644,32 +1729,32 @@ export default function Home() {
                         <button
                           onClick={() => handleSubmitAnswer(q.id)}
                           disabled={q.type === 'mcq' ? !selected : !userAns}
-                          className="bg-orange-500/20 text-orange-300 hover:bg-orange-500/30 px-3 py-2 rounded-lg border border-orange-500/30 text-xs font-medium mt-2 inline-block disabled:opacity-40 disabled:cursor-not-allowed transition w-full sm:w-auto"
+                          className="bg-primary/20 text-primary hover:bg-primary/30 px-3 py-2 rounded-lg border border-primary/30 text-xs font-medium mt-2 inline-block disabled:opacity-40 disabled:cursor-not-allowed transition w-full sm:w-auto"
                         >
                           {ev?.evaluated ? 'Re-check Answer' : 'Submit Answer'}
                         </button>
 
                         {/* Answer/Explanation */}
                         {ev?.evaluated && (
-                          <div className={cn('bg-slate-950 p-4 rounded-lg border mt-3 text-xs space-y-2', ev.isCorrect ? 'border-emerald-500/40' : 'border-amber-500/40')}>
+                          <div className={cn('bg-muted/20 p-4 rounded-lg border mt-3 text-xs space-y-2', ev.isCorrect ? 'border-emerald-500/40' : 'border-accent/40')}>
                             <div className="flex flex-wrap items-center gap-2">
                               {ev.isCorrect !== undefined ? (
-                                <span className={cn('font-semibold', ev.isCorrect ? 'text-emerald-400' : 'text-red-400')}>
+                                <span className={cn('font-semibold', ev.isCorrect ? 'text-emerald-400' : 'text-destructive')}>
                                   {ev.isCorrect ? '✓ Correct!' : '✗ Not correct'}
                                 </span>
                               ) : (
-                                <span className="font-semibold text-amber-400">Submitted — reference revealed</span>
+                                <span className="font-semibold text-accent">Submitted — reference revealed</span>
                               )}
                               {ev.userAnswer !== undefined && (
-                                <span className="text-slate-400">Your answer: {ev.userAnswer}</span>
+                                <span className="text-muted-foreground">Your answer: {ev.userAnswer}</span>
                               )}
                               {ev.selectedOption && ev.type === 'mcq' && (
-                                <span className="text-slate-400">Your answer: {ev.selectedOption}</span>
+                                <span className="text-muted-foreground">Your answer: {ev.selectedOption}</span>
                               )}
                             </div>
                             {ev.referenceAnswer && (
-                              <div className="text-slate-300">
-                                <span className="text-blue-400 font-semibold text-xs block">Reference answer:</span>
+                              <div className="text-muted-foreground">
+                                <span className="text-primary font-semibold text-xs block">Reference answer:</span>
                                 <div className="prose prose-invert prose-sm max-w-none mt-1">
                                   <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
                                     {ev.referenceAnswer}
@@ -1678,13 +1763,13 @@ export default function Home() {
                               </div>
                             )}
                             {!ev.isCorrect && ev.correctAnswer && ev.type === 'mcq' && (
-                              <div className="text-slate-300">
-                                <span className="text-emerald-400 font-semibold text-xs block">Correct option:</span>
+                              <div className="text-muted-foreground">
+                                <span className="text-primary font-semibold text-xs block">Correct option:</span>
                                 {ev.correctAnswer}
                               </div>
                             )}
                             {ev.explanation && (
-                              <div className="prose prose-invert prose-sm max-w-none mt-2 text-slate-400">
+                              <div className="prose prose-invert prose-sm max-w-none mt-2 text-muted-foreground">
                                 <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
                                   {ev.explanation}
                                 </ReactMarkdown>
@@ -1694,7 +1779,7 @@ export default function Home() {
                         )}
 
                         {!ev?.evaluated && (
-                          <p className="text-slate-500 text-xs">
+                          <p className="text-muted-foreground text-xs">
                             {q.type === 'mcq'
                               ? selected ? `Picked: ${selected} — submit your answer to get feedback.` : 'Pick an option, then submit your answer.'
                               : userAns ? `Draft answer entered — submit to reveal the reference answer.` : 'Type your answer above, then submit.'}
@@ -1704,31 +1789,31 @@ export default function Home() {
                     );
                   })
                 ) : (
-                  <div className="text-center text-slate-500 py-12"><p>No questions generated yet.</p></div>
+                  <div className="text-center text-muted-foreground py-12"><p>No questions generated yet.</p></div>
                 )}
 
                 {/* Education-site questions */}
                 {eduQuestions.length > 0 && (
                   <div className="mt-10">
-                    <h4 className="text-md font-semibold text-white mb-4 flex items-center space-x-2">
+                    <h4 className="text-md font-semibold text-foreground mb-4 flex items-center space-x-2">
                       <ExternalLink className="w-4 h-4" /> <span>Browsed Education Questions</span>
-                      <span className="ml-auto text-xs text-slate-400 font-normal">NCERT / Vedantu / Byju's / Toppr</span>
+                      <span className="ml-auto text-xs text-muted-foreground font-normal">NCERT / Vedantu / Byju's / Toppr</span>
                     </h4>
                     <div className="space-y-3">
                       {eduQuestions.map((q, idx) => (
-                        <div key={idx} className="bg-slate-800/50 border border-slate-700/60 p-5 rounded-xl">
-                          <h5 className="font-semibold text-white text-sm mb-2">{q.question}</h5>
-                          <div className="bg-slate-900 p-3 rounded-lg text-sm text-slate-200 border border-slate-700/40">
-                            <span className="text-blue-400 font-semibold text-xs block">Solution:</span>
+                        <div key={idx} className="bg-muted/30 border border-border p-5 rounded-xl">
+                          <h5 className="font-semibold text-foreground text-sm mb-2">{q.question}</h5>
+                          <div className="bg-card p-3 rounded-lg text-sm text-muted-foreground border border-border">
+                            <span className="text-primary font-semibold text-xs block">Solution:</span>
                             <div className="prose prose-invert prose-sm max-w-none mt-1">
                               <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
                                 {q.answer || 'Solution not available on the source page.'}
                               </ReactMarkdown>
                             </div>
                           </div>
-                          <div className="flex items-center space-x-2 mt-3 text-xs text-slate-400">
-                            <span className="text-slate-500">Source: {q.source}</span>
-                            <a href={q.url} target="_blank" rel="noreferrer" className="text-xs text-orange-400 hover:text-orange-300 underline">Open source page</a>
+                          <div className="flex items-center space-x-2 mt-3 text-xs text-muted-foreground">
+                            <span>Source: {q.source}</span>
+                            <a href={q.url} target="_blank" rel="noreferrer" className="text-xs text-primary hover:text-accent underline">Open source page</a>
                           </div>
                         </div>
                       ))}
@@ -1742,40 +1827,40 @@ export default function Home() {
           {/* HOMEWORK TAB */}
           {activeTab === 'homework' && (
             <div className="max-w-3xl mx-auto space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                <h4 className="text-md font-semibold text-white">📷 Homework Solver</h4>
-                <span className="text-xs text-slate-400">Upload a photo of your homework → AI solves it step by step</span>
+              <div className="flex items-center justify-between border-b border-border pb-3">
+                <h4 className="text-md font-semibold text-foreground">📷 Homework Solver</h4>
+                <span className="text-xs text-muted-foreground">Upload a photo of your homework → AI solves it step by step</span>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-4 items-start">
-                <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
-                  <label className="block text-xs font-medium text-slate-400 uppercase tracking-wider">Homework photo</label>
+                <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+                  <label className="block text-xs font-medium text-muted-foreground uppercase tracking-wider">Homework photo</label>
                   <input type="file" accept="image/*" onChange={handleHomeworkFile}
-                    className="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-orange-500 file:text-white file:text-xs file:font-semibold hover:file:bg-orange-400 cursor-pointer" />
+                    className="w-full text-xs text-muted-foreground file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-primary file:text-primary-foreground file:text-xs file:font-semibold hover:file:bg-primary/80 cursor-pointer" />
                   {homeworkImage && (
-                    <div className="relative rounded-lg overflow-hidden border border-slate-700">
-                      <img src={homeworkImage} alt="Homework upload" className="w-full max-h-64 object-contain bg-slate-950" />
+                    <div className="relative rounded-lg overflow-hidden border border-border">
+                      <img src={homeworkImage} alt="Homework upload" className="w-full max-h-64 object-contain bg-muted" />
                       <button type="button" onClick={() => { setHomeworkImage(null); setHomeworkFileName(''); setHomeworkSolution(''); }}
                         className="absolute top-2 right-2 bg-black/70 hover:bg-black text-white text-xs px-2 py-1 rounded">Remove</button>
                     </div>
                   )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <input value={homeworkSubject} onChange={e => setHomeworkSubject(e.target.value)} placeholder="Subject (e.g. Physics)"
-                      className="bg-slate-800/60 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-orange-500" />
+                      className="bg-muted/30 border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:border-primary" />
                     <input value={examType} onChange={e => setExamType(e.target.value)} placeholder="Exam (e.g. JEE / NEET)"
-                      className="bg-slate-800/60 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-orange-500" />
+                      className="bg-muted/30 border border-border rounded-lg px-3 py-2 text-sm text-foreground focus:outline-none focus:border-primary" />
                   </div>
                   <button onClick={handleSolveHomework} disabled={homeworkLoading || !homeworkImage}
-                    className="w-full bg-orange-500 hover:bg-orange-400 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold py-3 rounded-lg text-sm flex items-center justify-center space-x-2 transition">
+                    className="w-full bg-primary hover:bg-primary/80 disabled:opacity-50 disabled:cursor-not-allowed text-primary-foreground font-semibold py-3 rounded-lg text-sm flex items-center justify-center space-x-2 transition">
                     {homeworkLoading ? (<><Loader2 className="w-4 h-4 animate-spin" /><span>Solving...</span></>) : (<><Camera className="w-4 h-4" /><span>Solve with AI</span></>)}
                   </button>
                   {homeworkError && (
-                    <div className="bg-red-900/30 border border-red-500/30 text-red-300 text-xs rounded-lg p-3">{homeworkError}</div>
+                    <div className="bg-destructive/20 border border-destructive/30 text-destructive text-xs rounded-lg p-3">{homeworkError}</div>
                   )}
-                  <p className="text-[10px] text-slate-500">Images are sent to OpenRouter for AI processing only and are not stored. Max 6MB.</p>
+                  <p className="text-[10px] text-muted-foreground">Images are sent to OpenRouter for AI processing only and are not stored. Max 6MB.</p>
                 </div>
 
-                <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 min-h-[200px] max-h-[420px] overflow-y-auto">
+                <div className="bg-muted/20 border border-border rounded-xl p-4 min-h-[200px] max-h-[420px] overflow-y-auto">
                   {homeworkSolution ? (
                     <div className="prose prose-invert prose-sm max-w-none">
                       <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
@@ -1783,7 +1868,7 @@ export default function Home() {
                       </ReactMarkdown>
                     </div>
                   ) : (
-                    <div className="flex flex-col items-center justify-center h-full text-center text-slate-500 space-y-2">
+                    <div className="flex flex-col items-center justify-center h-full text-center text-muted-foreground space-y-2">
                       <Upload className="w-10 h-10 opacity-50" /><p className="text-xs">Your step-by-step solution will appear here.</p>
                     </div>
                   )}
@@ -1794,14 +1879,14 @@ export default function Home() {
 
           {/* CHAT TAB */}
           {activeTab === 'chat' && (
-            <div className="bg-slate-900 border border-slate-800 rounded-2xl flex flex-col h-[600px] max-w-4xl mx-auto animate-fade-in">
-              <div className="p-4 border-b border-slate-800 flex items-center space-x-3 bg-slate-900/90 rounded-t-2xl">
-                <div className="w-8 h-8 rounded-full bg-orange-500 flex items-center justify-center text-white font-bold text-xs">AI</div>
-                <div className="flex-1"><h5 className="font-semibold text-white text-sm">Akshsam AI Personal Tutor</h5><p className="text-xs text-slate-400">Trained on Indian exam syllabi &amp; video transcripts</p></div>
+            <div className="bg-card border border-border rounded-2xl flex flex-col h-[600px] max-w-4xl mx-auto animate-fade-in">
+              <div className="p-4 border-b border-border flex items-center space-x-3 bg-card/90 rounded-t-2xl">
+                <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center text-primary-foreground font-bold text-xs">AI</div>
+                <div className="flex-1"><h5 className="font-semibold text-foreground text-sm">Akshsam AI Personal Tutor</h5><p className="text-xs text-muted-foreground">Trained on Indian exam syllabi &amp; video transcripts</p></div>
                 <button type="button" onClick={() => setVoiceMode(!voiceMode)} title={voiceMode ? 'Voice mode ON (click to mute)' : 'Voice mode OFF (click to enable)'}
                   className={cn('p-2 rounded-lg transition cursor-pointer border', voiceMode
-                    ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/20'
-                    : 'bg-slate-800 text-slate-400 border-slate-700 hover:text-white')}>
+                    ? 'bg-primary/10 text-primary border-primary/30 hover:bg-primary/20'
+                    : 'bg-muted text-muted-foreground border-border hover:text-foreground')}>
                   {voiceMode ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
                 </button>
               </div>
@@ -1810,11 +1895,11 @@ export default function Home() {
                 {chatMessages.map((msg, idx) => (
                   <div key={idx} className={cn('flex items-start space-x-3', msg.role === 'user' ? 'flex-row-reverse space-x-reverse' : '')}>
                     <div className={cn('w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0', msg.role === 'user'
-                      ? 'bg-orange-500 text-white' : 'bg-slate-800 text-orange-400 border border-slate-700')}>
+                      ? 'bg-primary text-primary-foreground' : 'bg-muted text-primary border border-border')}>
                       {msg.role === 'user' ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
                     </div>
                     <div className={cn('max-w-[75%] p-4 rounded-2xl text-sm', msg.role === 'user'
-                      ? 'bg-orange-500 text-white rounded-tr-none' : 'bg-slate-800/90 border border-slate-700 text-slate-200 rounded-tl-none')}>
+                      ? 'bg-primary text-primary-foreground rounded-tr-none' : 'bg-muted/50 border border-border text-foreground rounded-tl-none')}>
                       <div className="prose prose-invert prose-sm max-w-none">
                         <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
                           {msg.content}
@@ -1825,24 +1910,24 @@ export default function Home() {
                 ))}
                 {chatLoading && (
                   <div className="flex items-center space-x-3">
-                    <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-orange-400"><Bot className="w-4 h-4" /></div>
-                    <div className="bg-slate-800 border border-slate-700 p-4 rounded-2xl rounded-tl-none text-slate-400 text-xs flex items-center space-x-2">
+                    <div className="w-8 h-8 rounded-full bg-muted border border-border flex items-center justify-center text-primary"><Bot className="w-4 h-4" /></div>
+                    <div className="bg-muted border border-border p-4 rounded-2xl rounded-tl-none text-muted-foreground text-xs flex items-center space-x-2">
                       <RefreshCw className="w-3.5 h-3.5 animate-spin" /><span>AI tutor is analyzing...</span>
                     </div>
                   </div>
                 )}
               </div>
 
-              <form onSubmit={handleSendMessage} className="p-4 border-t border-slate-800 flex gap-3 bg-slate-900/90 rounded-b-2xl">
+              <form onSubmit={handleSendMessage} className="p-4 border-t border-border flex gap-3 bg-card/90 rounded-b-2xl">
                 <button type="button" onClick={startVoiceInput} title={isRecording ? 'Stop recording' : 'Voice input'}
                   className={cn('p-3 rounded-xl transition flex items-center justify-center cursor-pointer border', isRecording
-                    ? 'bg-red-500 text-white border-red-400 animate-pulse' : 'bg-slate-800 text-slate-300 border-slate-700 hover:text-white hover:border-orange-500')}>
+                    ? 'bg-destructive text-white border-destructive animate-pulse' : 'bg-muted text-muted-foreground border-border hover:text-foreground hover:border-primary')}>
                   {isRecording ? <span className="w-3 h-3 bg-white rounded-full animate-pulse" /> : <Mic className="w-4 h-4" />}
                 </button>
                 <input type="text" value={chatInput} onChange={e => setChatInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSendMessage(e as unknown as React.FormEvent); } }}
                   placeholder="Ask any doubt, numerical problem or concept clarification... (or tap the mic 🎤)"
-                  className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-4 py-3 text-white text-sm focus:outline-none focus:border-orange-500" />
-                <button type="submit" disabled={chatLoading} className="bg-orange-500 hover:bg-orange-600 text-white px-6 py-3 rounded-xl font-semibold transition flex items-center justify-center cursor-pointer disabled:opacity-50">
+                  className="flex-1 bg-muted border border-border rounded-xl px-4 py-3 text-foreground text-sm focus:outline-none focus:border-primary" />
+                <button type="submit" disabled={chatLoading} className="bg-primary hover:bg-primary/80 text-primary-foreground px-6 py-3 rounded-xl font-semibold transition flex items-center justify-center cursor-pointer disabled:opacity-50">
                   <Send className="w-4 h-4" />
                 </button>
               </form>
@@ -1862,6 +1947,20 @@ export default function Home() {
             />
           )}
 
+          {/* TIMELINE TAB */}
+          {activeTab === 'timeline' && (
+            <StudyTimeline
+              sessions={studySessions}
+              milestones={milestones}
+              onAddSession={addStudySession}
+              onUpdateSession={updateStudySession}
+              onDeleteSession={deleteStudySession}
+              onAddMilestone={addMilestone}
+              onUpdateMilestone={updateMilestone}
+              onDeleteMilestone={deleteMilestone}
+            />
+          )}
+
           {/* TEXTBOOKS TAB */}
           {activeTab === 'textbooks' && (
             <div className="max-w-6xl mx-auto">
@@ -1875,7 +1974,7 @@ export default function Home() {
         </div>
       </main>
 
-      <footer className="border-t border-slate-800 bg-slate-900/60 py-6 mt-12 text-center text-xs text-slate-500 safe-area-inset-bottom">
+      <footer className="border-t border-border bg-card/60 py-6 mt-12 text-center text-xs text-muted-foreground safe-area-inset-bottom">
         <p>Akshsam AI — Empowering Indian Students with AI-Driven Exam Preparation 🇮🇳</p>
       </footer>
     </div>
